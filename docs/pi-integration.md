@@ -1,5 +1,68 @@
 # Raspberry Pi deployment and rollback
 
+## Notification Engine 0.1.92 deployed and active - 2026-12-01 UTC
+
+The verified `0.1.92` package was copied to
+`/home/pi/.signalk/plugin-packages/signalk-notification-engine-0.1.92.tgz`
+with SHA-256
+`215824bac56acfe98c09dc1e92aef6986359c1b681fa3d3f63f8d50bccc14b62`.
+The installed `0.1.91` tree was preserved at
+`/home/pi/.signalk/plugin-backups/notification-engine-0.1.91-before-0.1.92-20261130T222833Z`.
+
+After the operator completed the update, the installed package and the running
+plugin diagnostics both reported `0.1.92`. `signalk.service` was active with
+`NRestarts=0`; embedded Node-RED configuration was `ready`, snapshot and delta
+processing were advancing, History remained available with 500 events, and
+audio was ready without an active process or pending retry. The configured
+critical-input diagnostic still reports a source mismatch for the fresh GPS
+input (`android_udp.gps` expected, `ais.gps` observed); this is an operator
+configuration warning, not a failed Notification Engine deployment.
+
+## Signal K 2.38 compatibility deployment - 2026-11-29 UTC
+
+The locally tested `0.1.91` compatibility build was packaged and deployed to the boat Pi after `npm run check`, all 298 tests, `npm pack --dry-run`, and `git diff --check` passed. The deployed tarball SHA-256 is `2b9b16b621f36f62f080b129c9b688bafd3a6be1a7c61af216252ec191e30960`. The complete prior installation is retained at `/home/pi/.signalk/node_modules/signalk-notification-engine.backup-before-sk238-20261129T030519Z`; the immediately replaced tree is retained at `/home/pi/.signalk/node_modules/signalk-notification-engine.replaced-before-sk238-20261129T030519Z`.
+
+After one controlled Signal K restart, `signalk.service` and `signalk-health.timer` were active, `NRestarts=0`, and the separate `nodered.service` remained inactive. The WebApp, notifications endpoint, and diagnostics endpoint returned HTTP 200. Embedded Node-RED configuration was `ready`, runtime deploy events were available, nine snapshot reconciliations had completed with zero failures or timeouts, History was available with 500 events, localization had no errors, and audio was ready with no active process, pending retry, open breaker, or unresolved system failure. Installed hashes for `lib/notification-write-access.js`, `lib/notification-store.js`, and `public/app.js` matched the checkout exactly. The bounded restart journal contained no Notification Engine error; existing unavailable serial-device messages remain unrelated.
+
+The initial live snapshot contained 17 notifications but none carried Signal K
+2.38 `location`. On 2026-11-30 the updated `engineroomStbd.XX` producer
+published `notifications.environment.bilgeWater.stbd` with
+`location: Starboard Engine Room`. The installed Notification Engine retained
+the field in both its active projection and persisted History while remaining
+healthy with successful snapshots and no failures or timeouts. Snapshot, delta,
+restart, History, null-removal, translation, and presentation paths are also
+covered locally. The ACL guard is deployed and covered by denial-before-domain
+tests; no live user ACL was modified merely to force a denial test.
+
+## Uncommitted Signal K 2.34 shutdown-compatibility test build
+
+On 2026-10-19 an uncommitted `0.1.91` test build was packaged and deployed
+without updating the Signal K server from `2.33.0`. The exact package SHA-256
+was `54507e94e73f21e9503212b279e8749bc51f523a7454d8d8d6ca4a2f0f6054f8`.
+The previously installed public `0.1.91` tree is recoverable at
+`/home/pi/.signalk/node_modules/signalk-notification-engine.backup-0.1.91-before-lifecycle-stop-20261019`
+and the replaced directory at
+`/home/pi/.signalk/node_modules/signalk-notification-engine.pre-lifecycle-stop-20261019`.
+
+The test build invalidates asynchronous initialization after plugin stop,
+discards a History load that completes after its repository lifecycle ended,
+and awaits bounded external-task process-group termination with `SIGTERM` then
+`SIGKILL`. All 284 local tests, syntax checks and the package dry run passed.
+After deployment, `signalk.service` was active, the external
+`nodered.service` remained inactive, the WebApp and `/signalk` returned HTTP
+200, embedded Node-RED 4.1.13 loaded the selected revision with ten rules, and
+History/restart-state files were written after startup. Source and installed
+hashes matched for `index.js`, `lib/external-task-runner.js`, and
+`lib/history-service.js`; no Notification Engine audio or external-task
+process remained. Unrelated existing journal errors for unavailable serial
+devices, barograph policy settings, and Sealagom authorization were unchanged.
+
+Signal K 2.33 does not invoke plugin stop during a server-wide shutdown, so
+the new Signal K 2.34 server-stop integration is not yet live-accepted. After
+an explicitly authorized 2.34 update, verify that shutdown waits for the
+plugin, no late startup callback re-enables processing, restart correlation is
+preserved, and no detached child process remains.
+
 ## Notification Engine 0.1.91 snapshot scheduling and AppStore category
 
 Version `0.1.91` was packaged and deployed on 2026-10-18 from tarball SHA-256

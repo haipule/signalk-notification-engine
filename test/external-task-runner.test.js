@@ -175,7 +175,7 @@ test('terminates the owned process group at the configured timeout', async () =>
   assert.equal(runner.diagnostics().active, 0)
 })
 
-test('does not run the same executable concurrently for another occurrence', () => {
+test('does not run the same executable concurrently for another occurrence', async () => {
   const process = child()
   const audits = []
   const runner = new ExternalTaskRunner({ spawnProcess: () => process, onAudit: (type, record, detail) => audits.push({ type, detail }) })
@@ -185,5 +185,32 @@ test('does not run the same executable concurrently for another occurrence', () 
 
   assert.equal(runner.apply({ type: 'raised', notification: notification({ id: 'two', occurrenceId: 'occurrence-two' }) }), false)
   assert.equal(audits.at(-1).detail.reason, 'task_already_active')
-  runner.shutdown()
+  queueMicrotask(() => process.emit('close', null, 'SIGTERM'))
+  await runner.shutdown()
+})
+
+test('shutdown escalates an unresponsive owned process group and awaits close', async () => {
+  const process = child(9876)
+  const signals = []
+  const runner = new ExternalTaskRunner({
+    spawnProcess: () => process,
+    shutdownGraceMs: 5,
+    shutdownKillWaitMs: 20,
+    killProcess(pid, signal) {
+      signals.push({ pid, signal })
+      if (signal === 'SIGKILL') queueMicrotask(() => process.emit('close', null, signal))
+    }
+  })
+  runner.configure(configuration(), [rule()])
+  runner.enable()
+  runner.apply({ type: 'raised', notification: notification() })
+
+  await runner.shutdown()
+
+  assert.deepEqual(signals, [
+    { pid: -9876, signal: 'SIGTERM' },
+    { pid: -9876, signal: 'SIGKILL' }
+  ])
+  assert.equal(runner.diagnostics().active, 0)
+  assert.equal(runner.diagnostics().lastResult.result, 'stopped')
 })

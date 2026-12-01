@@ -11,10 +11,17 @@
   input, restart recovery, fail-closed Notification API manager membership,
   and rejection of phantom parent notifications when a nested notification
   path contains a child named `state`.
+  Signal K 2.38 coverage preserves optional physical `location`, records
+  location-only changes and explicit `null` removal, and includes location in
+  exact restart identity without creating upgrade-only History entries.
 - Source boundary: normalize Signal K `label`, `$source`, `type`, and string
   representations from both deltas and snapshots.
 - Classifier: path before source before structured data before optional text
   fallback; unknown notifications remain `OTHER`.
+- Signal K 2.38 authorization: plugin notification mutations require both the
+  registered readwrite route and path-ACL `put` permission for
+  `notifications.*`; denial must return before any runtime-test or lifecycle
+  domain action. The browser keeps applicable actions visible but disabled.
 - Actions: current managed-ID membership plus `canSilence`, `canAcknowledge`,
   `canClear`, emergency behaviour, and disabled Notification API mode. A
   retained normal data-model record with stale true capabilities but no
@@ -38,6 +45,9 @@
   player diagnostics on stderr are not failures when the process exits zero.
   Diagnostics retain start/end time, duration, file, device, process ID, exit
   code, signal, and notification lifecycle key for active and last playback.
+- Signal K 2.38 phase reset: a state change that clears acknowledgement and
+  silence restores attention and starts audio exactly once; duplicate snapshots
+  create neither duplicate playback nor duplicate History transitions.
 - Audio lifecycle: translate legacy playback fields into count, enforce the
   `0` through `99` range, reject conflicting mixed definitions, and retain the
   completed signature for every finite count so an unchanged snapshot or condition update cannot replay it;
@@ -183,8 +193,9 @@ mirrored producer paths, preserving the original producer source, and owning
 exactly one periodic reconciliation timer.
 
 History-service tests cover policy-over-rule precedence, path/source matching,
-age retention, local-only query deletion, and the absence of the four removed
-configuration-driven cleanup paths.
+age retention, local-only query deletion, cancellation of a late startup load
+after shutdown, and the absence of the four removed configuration-driven
+cleanup paths.
 
 Notification-store history tests cover occurrence-scoped decisions in both
 directions: an initially retained occurrence keeps its terminal normal event,
@@ -201,6 +212,10 @@ state.
 Plugin-runtime tests verify mandatory initial Node-RED loading, lifecycle-token
 invalidation, deploy unsubscription, latched fail-closed suspension, suppression
 of poll-driven retries, and recovery only after a forced deploy refresh.
+
+External-task tests verify exact-path authorization, at-most-once delivery,
+bounded output, timeout termination, concurrency limits, and bounded shutdown
+escalation from `SIGTERM` to `SIGKILL` for an unresponsive process group.
 
 Reference-flow tests parse the shipped Node-RED JSON, require unique node ids,
 complete English Info text, exact one-group ownership for every instructional

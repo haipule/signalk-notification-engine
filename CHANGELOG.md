@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.92 - 2026-11-30
+
+- Preserve Signal K 2.38 notification `location` metadata through snapshots, deltas, restart correlation, active records, persisted History, and localized table/detail presentation. Treat a location-only change or explicit `location: null` removal as an authoritative update.
+- Cover Signal K 2.38 state transitions that reset acknowledgement and silence, proving one new visual/audio phase and one lifecycle/History update without duplicate playback.
+- Require Signal K `put` ACL permission for `notifications.*` in addition to the plugin router readwrite role before write-access probing, runtime-notification mutation, or notification lifecycle actions.
+
+- Keep asynchronous startup work cancelled after plugin shutdown so late
+  history or snapshot completion cannot reactivate notification processing.
+- Await external task process-group termination during shutdown, escalating
+  from `SIGTERM` to `SIGKILL` within a bounded interval when necessary.
+
 ## 0.1.91 - 2026-10-18
 
 - Add the Signal K AppStore `Notifications` category keyword.

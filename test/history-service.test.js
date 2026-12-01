@@ -69,3 +69,30 @@ test('resolves a Signal K data-directory provider only when configured', () => {
 
   assert.equal(service.repository.directory, '/runtime/plugin-data')
 })
+
+test('does not restore history after the service stops during an asynchronous load', async () => {
+  let finishLoad
+  const store = fakeStore()
+  const repository = {
+    events: [{ at: '2026-10-19T00:00:00Z', notification: { occurrenceId: 'late' } }],
+    load: () => new Promise(resolve => { finishLoad = () => resolve(repository.events) }),
+    flush: async () => {},
+    prune: async () => {},
+    pruneBefore: async () => {}
+  }
+  const service = new HistoryService({
+    directory: null,
+    store,
+    resolvePolicy: () => ({}),
+    repositoryFactory: () => repository
+  })
+  service.configure()
+  const initialization = service.initialize()
+  await service.stop()
+  finishLoad()
+
+  const state = await initialization
+
+  assert.equal(state.cancelled, true)
+  assert.deepEqual(store.events, [])
+})

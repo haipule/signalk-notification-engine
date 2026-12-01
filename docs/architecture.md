@@ -140,7 +140,9 @@ lifecycle: recording policy, bounded repository creation, startup loading and
 retention, occurrence-scoped WebApp deletion, health reporting, and final
 write flushing. Its clear operations update only the local audit
 store and repository; they never call a Signal K notification action or imply
-that an authoritative notification was removed.
+that an authoritative notification was removed. Startup loading is tied to the
+current repository lifecycle; a load that completes after plugin shutdown is
+discarded and cannot repopulate the already cleared in-memory store.
 
 The resolved history policy is latched to the local `occurrenceId` when that
 occurrence first enters the store. A retained occurrence records its complete
@@ -162,7 +164,9 @@ Node-RED configuration boundary. Initial startup cannot proceed without a
 valid runtime/configuration interface. A later invalid deploy is latched,
 suspends snapshot subscriptions and local audio, and is not retried by WebApp
 polling; only a subsequent deploy event may apply a valid configuration and
-resume the injected services.
+resume the injected services. Every asynchronous startup boundary rechecks the
+lifecycle token, so Signal K server shutdown cannot be followed by a late
+subscription, audio enable, external-task enable, or polling restart.
 
 The local lifecycle-boundary adapter subscribes to authoritative Signal K
 inputs that delimit an occurrence without changing notification state. Its
@@ -389,7 +393,10 @@ occurrence/path keys before spawn for at-most-once restart behaviour, starts
 the path directly without an extra shell, and bounds both concurrency and
 captured output. OS start failures, exit codes and timeouts are observational
 local audit/Diagnostics results. They never feed back into Signal K
-notification state or create a competing alarm lifecycle.
+notification state or create a competing alarm lifecycle. Plugin shutdown
+awaits bounded process-group termination: it requests `SIGTERM`, escalates an
+unresponsive task to `SIGKILL`, and completes without leaving a detached task
+owned by the stopped plugin.
 
 ## Initial release boundary
 
@@ -415,6 +422,13 @@ The browser learns that capability through a non-mutating request behind the
 same Signal K readwrite middleware as notification actions. A failed probe
 changes only local button availability; it never weakens the server-side
 capability check or infers permission from a readable notification.
+Plugin notification mutations add Signal K 2.38 path-ACL enforcement to that
+coarse router role: non-admin requests must pass
+`securityStrategy.checkACL` with `put` for `vessels.self` and
+`notifications.*`. A denied probe or action returns HTTP 403 before runtime
+test creation, update, removal, bulk action, or single lifecycle action reaches
+the domain layer. Installations without a path-ACL checker retain the existing
+router boundary.
 Likewise, readable data-model capability flags do not make a lifecycle action
 available after Signal K has removed that ID from its Notification API manager.
 Its Diagnostics renderer derives localized health sections and version-mismatch

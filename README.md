@@ -11,12 +11,14 @@ or Clear only when the current Signal K notification permits that action.
 
 ## Requirements
 
-- Signal K Server with its embedded Node-RED plugin enabled
+- Signal K Server 2.38.0 or newer is recommended, with its embedded Node-RED
+  plugin enabled. Earlier versions may work but are not part of the currently
+  validated deployment.
 - Node-RED 4.x for the supplied reference flow
 - `aplay` and a working ALSA playback device when server-side audio is used
 - a Signal K user with write permission for notification actions and tests
 
-The currently tested development version is `0.1.91`.
+The currently tested development version is `0.1.92`.
 
 ## Five-minute quick start
 
@@ -37,6 +39,20 @@ The currently tested development version is `0.1.91`.
 Every active rule needs one uninterrupted wire from a notification-state node,
 through its match and action nodes, to `Activate`. Importing the reference flow
 does not activate any rule, sound, or external task.
+
+## Screenshots
+
+### Rule Builder in embedded Node-RED
+
+![Notification Engine Rule Builder](screenshots/v0.1.92/rule-builder.png)
+
+### Active Notification Centre
+
+![Notification Engine active notification table](screenshots/v0.1.92/notification-centre.png)
+
+### Notification History
+
+![Notification Engine table notification history](screenshots/v0.1.92/history.png)
 
 ## Safety boundary
 

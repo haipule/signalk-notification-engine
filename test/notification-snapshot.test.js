@@ -26,6 +26,17 @@ test('converts nested data-model notifications to a snapshot', () => {
   })
 })
 
+
+test('preserves the Signal K 2.38 physical location field', () => {
+  const snapshot = fromDataModel({
+    propulsion: { engine: { temperature: {
+      value: { id: 'engine-location', state: 'warn', message: 'Hot', location: 'Engine Room' }
+    } } }
+  })
+
+  assert.equal(snapshot['engine-location'].value.location, 'Engine Room')
+})
+
 test('does not manufacture a parent notification from a child named state', () => {
   const snapshot = fromDataModel({
     propulsion: {

@@ -75,6 +75,31 @@ test('acknowledging an active emergency does not stop or restart its audio', () 
   assert.equal(controller.isAudioActionable('emergency-one'), true)
 })
 
+
+test('Signal K 2.38 state change clears silence and starts audio exactly once', () => {
+  const { controller, callbacks } = fixture({ audio: 'on', soundConfig: { file: 'alarm.wav', count: 1 } })
+  const notification = {
+    path: 'notifications.engine',
+    occurrenceId: 'state-change-one',
+    state: 'warn',
+    method: ['visual', 'sound'],
+    status: { silenced: true, acknowledged: true }
+  }
+  controller.enable([notification])
+  assert.equal(callbacks.length, 0)
+
+  const changed = {
+    ...notification,
+    state: 'alarm',
+    status: { silenced: false, acknowledged: false }
+  }
+  controller.apply({ type: 'updated', notification: changed })
+  controller.apply({ type: 'updated', notification: changed })
+
+  assert.equal(callbacks.length, 1)
+  assert.equal(controller.silenced.has(changed.occurrenceId), false)
+})
+
 test('keeps silence actionable while a repeat waits for its next attempt', () => {
   const timers = []
   const { controller, callbacks } = fixture({ audio: 'on', soundConfig: { file: 'warn.wav', count: 2, pauseSeconds: 1 } })

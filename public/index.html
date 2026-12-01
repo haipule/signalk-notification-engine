@@ -3,9 +3,9 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="notification-engine-version" content="0.1.91">
+    <meta name="notification-engine-version" content="0.1.92">
     <title>Notification Engine</title>
-    <link rel="stylesheet" href="style.css?v=0.1.91">
+    <link rel="stylesheet" href="style.css?v=0.1.92">
   </head>
   <body>
     <header>
@@ -36,6 +36,7 @@
           <dl class="detail-list">
             <div><dt data-i18n="table.category">Category</dt><dd id="detail-category"></dd></div>
             <div><dt data-i18n="table.source">Source</dt><dd id="detail-source"></dd></div>
+            <div><dt data-i18n="table.location">Location</dt><dd id="detail-location"></dd></div>
             <div><dt data-i18n="detail.signalKPath">Signal K path</dt><dd id="detail-path"></dd></div>
             <div><dt data-i18n="detail.notificationId">Notification ID</dt><dd id="detail-id"></dd></div>
             <div><dt data-i18n="detail.occurrenceId">History occurrence ID</dt><dd id="detail-occurrence-id" class="copyable" title="Select and copy this ID" data-i18n-title="detail.selectAndCopyId"></dd></div>
@@ -77,17 +78,17 @@
     </main>
     <template id="notification-template">
       <tr class="notification-row" tabindex="0" role="button" data-notification-id="">
-        <td class="state" aria-label="Notification state" data-i18n-aria-label="notification.state"></td><td class="message"></td><td class="category"></td><td class="source"></td><td class="status-badges"></td>
+        <td class="state" aria-label="Notification state" data-i18n-aria-label="notification.state"></td><td class="message"></td><td class="category"></td><td class="source"></td><td class="location"></td><td class="status-badges"></td>
       </tr>
     </template>
-    <script src="connectivity.js?v=0.1.91"></script>
-    <script src="table-sort.js?v=0.1.91"></script>
-    <script src="history-filter.js?v=0.1.91"></script>
-    <script src="global-actions.js?v=0.1.91"></script>
-    <script src="localization.js?v=0.1.91"></script>
-    <script src="diagnostics-view.js?v=0.1.91"></script>
-    <script src="action-availability.js?v=0.1.91"></script>
-    <script src="visual-presentation.js?v=0.1.91"></script>
-    <script src="app.js?v=0.1.91"></script>
+    <script src="connectivity.js?v=0.1.92"></script>
+    <script src="table-sort.js?v=0.1.92"></script>
+    <script src="history-filter.js?v=0.1.92"></script>
+    <script src="global-actions.js?v=0.1.92"></script>
+    <script src="localization.js?v=0.1.92"></script>
+    <script src="diagnostics-view.js?v=0.1.92"></script>
+    <script src="action-availability.js?v=0.1.92"></script>
+    <script src="visual-presentation.js?v=0.1.92"></script>
+    <script src="app.js?v=0.1.92"></script>
   </body>
 </html>

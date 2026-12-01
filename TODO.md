@@ -290,11 +290,29 @@ evidence and older completed work remain below for traceability.
    later returned to normal cleanly. Hoekens republished it with a new producer
    ID, so Notification Engine correctly treated it as a new occurrence and
    could not preserve one continuous local History timeline. The engine must
-   not correlate unequal authoritative notifications heuristically. Informing
-   the Hoekens maintainer remains a separate open action below.
-2. [ ] Inform the Hoekens maintainer about the producer-ID change observed for
-   one continuing drag alarm across a Signal K restart.
-3. [x] Perform the real Android GPS loss/recovery test in a separate safe
+   not correlate unequal authoritative notifications heuristically. The
+   producer-ID observation has now been reported upstream as Hoekens Anchor
+   Alarm PR #54.
+2. [x] Inform the Hoekens maintainer about the producer-ID change observed for
+   one continuing drag alarm across a Signal K restart. Pull request
+   https://github.com/hoeken/hoekens-anchor-alarm/pull/54 was opened on
+   2026-10-22 from `haipule:fix-stable-anchor-session-correlation`; commit
+   `ae91f8f` adds a producer-owned `data.anchorSessionId` that remains stable
+   for one drop-to-raise session across plugin and Signal K restarts, survives
+   zone changes, and changes on the next real drop. Signal K's notification ID
+   remains authoritative for Acknowledge, Silence, and Clear. Local validation
+   passed 428 tests, format checking, UI build, and package dry-run; the GitHub
+   Linux, Linux ARM64, macOS, and Windows matrix passed on Node 22 and 24.
+3. [ ] Track Hoekens PR #54 through maintainer review, merge, and a published
+   release. Only after an exact released build is available, add conservative
+   Notification Engine support that prefers `value.data.anchorSessionId` for
+   Hoekens restart correlation and retains current ID-based behaviour for older
+   producers or missing/invalid correlation data. Do not merge unequal
+   authoritative notifications by path, source, message, or timing heuristic.
+   Then deploy the exact builds and repeat the active-alarm Signal K restart in
+   a newly approved safe anchor-test window before changing the historical
+   PARTIAL/FAIL verdict.
+4. [x] Perform the real Android GPS loss/recovery test in a separate safe
    window, or explicitly accept it as an outstanding release limitation.
    Accepted on 2026-10-13 as a documented non-blocking limitation for the
    first release. A deliberate `android_udp.gps` interruption was not run on
@@ -306,7 +324,7 @@ evidence and older completed work remain below for traceability.
    Diagnostics prove fresh `android_udp.gps` source-age monitoring. This is
    supporting evidence, not a claim that the deliberate current-version fault
    injection passed.
-4. [x] Perform the real bilge-producer test using an approved safe input method.
+5. [x] Perform the real bilge-producer test using an approved safe input method.
    The operator physically triggered the starboard bilge input on 2026-10-11
    and confirmed the expected visual and audible alarm behaviour. Persisted
    History independently records
@@ -317,6 +335,40 @@ evidence and older completed work remain below for traceability.
    projection is normal and audio diagnostics are idle and healthy.
 5. [ ] Report the Signal K 2.33.0 stale `acknowledgedAt` inconsistency upstream;
    keep the raw authoritative fields unchanged locally.
+
+### P1a — Signal K 2.38 compatibility
+
+- [x] Preserve and present the optional Signal K Notification API `location`
+  field end to end. Add it to snapshot/delta normalization, the local record,
+  restart identity, authoritative change detection, History change detection,
+  detail/table presentation, translations, and persisted History. Tests must
+  cover initial location, a location-only update, removal with
+  `location: null`, and snapshot/delta/restart handling. Signal K 2.38 uses
+  this field for the physical part of the vessel (for example `Engine Room`);
+  it is not a geographic position. Version 0.1.91 drops this field. Implemented
+  for 0.1.92 after the Signal K 2.38 update: snapshot, delta, restart identity,
+  authoritative and History comparison, persisted History, localized table and
+  detail presentation, and focused initial/change/null/restart tests preserve
+  it. The live producer path `notifications.environment.bilgeWater.stbd`
+  supplied `location: Starboard Engine Room` on 2026-11-30; the active
+  Notification Engine projection and persisted History both retained it.
+- [x] Add a Signal K 2.38 regression for an acknowledged or silenced managed
+  notification that changes state. Verify that Signal K restores
+  `method: [visual, sound]`, clears the prior acknowledgement/silence state,
+  and that Notification Engine starts the new visual/audio phase exactly once
+  without duplicating the local lifecycle or History. Local regression now proves one restored visual phase, one audio start despite a duplicate update, and one History transition under the same occurrence. Deployed on 2026-11-29 UTC; the regression remains automated because no authoritative live notification was mutated for testing.
+- [x] Add an authorization regression for the Signal K 2.38 Notification REST
+  ACL fix: a readwrite user without PUT permission for `notifications` must
+  not be able to raise, update, silence, acknowledge, or clear notifications.
+  Keep the existing browser behaviour that shows otherwise applicable actions
+  disabled with a clear write-permission explanation. Local implementation now applies Signal K `checkACL` `put` permission for `vessels.self` `notifications.*` before the probe and every plugin notification mutation; denial returns 403 before domain code. Deployed on 2026-11-29 UTC; no live Signal K user ACL was changed merely to force a denial.
+- [x] Read-only post-update health check on 2026-11-27 UTC: Signal K 2.38.0 and
+  Notification Engine 0.1.91 were active; configuration was `ready`, runtime
+  deploy events were available, snapshot reconciliation had 866 successes,
+  zero failures/timeouts, deltas were advancing, History persistence was
+  healthy, and `signalk.service` reported `NRestarts=0`. No active
+  notification used `location` at that observation, so live compatibility
+  does not yet validate the new field.
 
 ### P2 — Publication infrastructure
 
@@ -335,11 +387,40 @@ evidence and older completed work remain below for traceability.
    state: choose the one version to publish, update package/WebApp/docs and the
    Pi to that version, rerun all checks and live health verification, create a
    matching commit/tag/GitHub release artifact, verify its SHA-256, and publish
-   that exact artifact to npm. The local and Pi development line is `0.1.90`;
-   do not upload the older `0.1.89` artifact or create another public release
-   until this final synchronization has been completed deliberately.
+   that exact artifact to npm. The local package metadata and deployed Pi both
+   report `0.1.92`, but the current local worktree is still uncommitted and no
+   matching `v0.1.92` tag exists. Do not treat the deployed test package as the
+   publication artifact and do not upload an older artifact. Publish only the
+   exact package produced from the reviewed release commit after final
+   synchronization and verification.
 
 ### P3 — After the first release
+
+- [ ] Add ntfy delivery for the next release as an optional, bounded backend.
+  Operate the self-hosted ntfy server independently from Notification Engine
+  as its own system service with its own configuration, data, authentication,
+  logs, update and rollback lifecycle. Keep the server URL, authentication
+  token, exact allowed topics, timeouts, concurrency and maintenance test in
+  protected Signal K Plugin Config; never place credentials or unrestricted
+  topic names in Node-RED. Let the selected Rule Builder flow decide which
+  notification occurrences request delivery, their logical channel, priority
+  and presentation fields, with every effective branch still terminating at
+  `Activate`. Resolve logical channels to exact configured topics inside the
+  plugin. Implement a native HTTP delivery adapter rather than a shell or
+  `executeFile` wrapper. Delivery must be at most once per notification
+  occurrence and destination, bounded and audited, and must not run during
+  startup reconstruction, unchanged deltas, browser refreshes or unchanged
+  Node-RED deploys. A delivery success or failure must never acknowledge,
+  silence, clear, normalize or otherwise change the authoritative Signal K
+  notification. Add redaction, authentication-denial, timeout, non-2xx,
+  restart, duplicate-delta, recovery, concurrency and plugin-stop tests before
+  live deployment. Start the separate server with deny-by-default access,
+  disabled public signup, bounded SQLite cache and no attachments or SMTP;
+  expose it outside the vessel LAN only through an explicitly reviewed HTTPS
+  or VPN design. The Pi resource pre-check on 2026-11-30 found four ARM64 CPU
+  cores, about 5.4 GiB available memory and 21 GiB free disk, which is adequate
+  for a small bounded installation but does not replace post-install resource
+  and delivery monitoring.
 
 - [ ] Implement the three robustness improvements identified by the
   notification-plugin comparison in this exact order. The supporting analysis,
@@ -414,7 +495,7 @@ evidence and older completed work remain below for traceability.
      at-most-once behaviour and restart/stop cleanup. Do not implement this
      item until the specification and loss-safety tests have been reviewed.
 
-- Evaluate ntfy/Gotify, alternative UI themes, history export, update-safe
+- Evaluate Gotify, alternative UI themes, history export, update-safe
   Node-RED examples, system-wide desktop/kiosk alerts, additional audio
   backends, and SQLite only as separate post-release work. Browser audio is not
   a current safety channel and the Notification Centre remains display- and
@@ -449,6 +530,12 @@ evidence and older completed work remain below for traceability.
   the old `acknowledgedAt` timestamp. Keep the raw external status visible for
   diagnosis; do not let Notification Engine reinterpret or repair Signal K's
   authoritative fields locally.
+- [ ] Monitor the proposed Signal K core Alerts subsystem and its reference
+  `signalk-alert-console` (SignalK/signalk-server PRs #3009–#3012). Do not
+  start a migration while those PRs remain unmerged. If the subsystem lands,
+  determine the official coexistence/migration path for `notifications.*` and
+  `alerts.*`, then reassess Notification Engine as a presentation, policy,
+  audio, diagnostics and Node-RED layer over the authoritative core lifecycle.
 
 ## Arbeitsstand zum Feierabend – 2026-09-28
 
@@ -860,12 +947,25 @@ evidence and older completed work remain below for traceability.
     occurrence id for the continuing alarm. Anchor history was also absent.
     Keep this item open until restart continuity and history are fixed and
     retested. The original position and 50 m circle were restored afterward.
-  - [ ] Inform the Hoekens Anchor Alarm maintainer that version `2.13.1`
+  - [x] Inform the Hoekens Anchor Alarm maintainer that version `2.13.1`
     assigned a new notification id to the same continuing drag alarm after a
     Signal K restart (`88045cb2-52e3-4d65-ba4f-8d78a86fc5ae` before restart,
     `ea3e98ab-fa3e-4018-80e2-8d3d190d6dce` afterward). Include the controlled
     test conditions and explain that downstream clients cannot use the
     producer id alone to preserve lifecycle continuity across a restart.
+    Completed on 2026-10-22 with
+    https://github.com/hoeken/hoekens-anchor-alarm/pull/54. The proposed
+    backward-compatible producer contract adds `data.anchorSessionId`, keeps
+    Signal K action authority unchanged, and passed the complete upstream CI
+    matrix.
+  - [ ] After Hoekens PR #54 is merged and released, teach Notification Engine
+    to preserve a continuing Hoekens occurrence across a Signal K restart only
+    when the old and reconstructed notifications carry the same valid
+    `data.anchorSessionId`. Fall back to current conservative behaviour when it
+    is absent or different. Unit-test restart reconstruction, History
+    continuity, audio deduplication, a genuinely new drop, legacy Hoekens
+    payloads, and malformed correlation data before an explicitly approved
+    live restart regression.
   - [ ] In a separate safe window, disconnect and restore the real Android GPS
     producer. Record producer-delta, notification, snapshot, stale-diagnostics,
     and recovery timestamps separately so detection latency can be compared
@@ -1076,7 +1176,7 @@ evidence and older completed work remain below for traceability.
 
 ### Post-release integrations
 
-- [ ] After the first public release, evaluate ntfy and Gotify as optional
+- [ ] After the first public release, evaluate Gotify as an optional
   native system-notification outputs. Keep Raspberry Pi audio as the primary
   channel and the WebApp as an optical client. Start with an isolated Tab 3
   proof covering foreground, closed browser, screen off, Doze/battery

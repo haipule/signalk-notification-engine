@@ -21,6 +21,46 @@ test('reconstructs records from a Signal K notification snapshot', () => {
   assert.equal(store.list()[0].state, 'alarm')
 })
 
+
+test('preserves Signal K 2.38 physical location from snapshot and delta updates', () => {
+  const changes = []
+  const store = new NotificationStore({ classify, onChange: event => changes.push(event) })
+  store.replaceSnapshot({
+    'engine-1': {
+      path: 'notifications.propulsion.engine.temperature',
+      value: { id: 'engine-1', state: 'warn', message: 'Hot', location: 'Engine Room' }
+    }
+  })
+
+  assert.equal(store.list()[0].location, 'Engine Room')
+  assert.equal(store.history()[0].notification.location, 'Engine Room')
+
+  store.applyDelta({ updates: [{ values: [{
+    path: 'notifications.propulsion.engine.temperature',
+    value: { id: 'engine-1', state: 'warn', message: 'Hot', location: 'Cockpit' }
+  }] }] })
+
+  assert.equal(store.list()[0].location, 'Cockpit')
+  assert.equal(store.history()[0].type, 'updated')
+  assert.equal(store.history()[0].notification.location, 'Cockpit')
+  assert.equal(changes.at(-1).previous.location, 'Engine Room')
+})
+
+test('treats location null as an authoritative removal', () => {
+  const store = new NotificationStore({ classify })
+  const update = location => ({ updates: [{ values: [{
+    path: 'notifications.environment.fire',
+    value: { id: 'fire-1', state: 'alarm', message: 'Fire', location }
+  }] }] })
+
+  store.applyDelta(update('Galley'))
+  store.applyDelta(update(null))
+
+  assert.equal(store.list()[0].location, null)
+  assert.equal(store.history()[0].notification.location, null)
+  assert.equal(store.history().length, 2)
+})
+
 test('updates and removes records from notification deltas', () => {
   const store = new NotificationStore({ classify })
   store.applyDelta({
@@ -203,6 +243,22 @@ test('records the notification lifecycle from detection to resolution', () => {
   assert.equal(new Set(store.history().map(event => event.notification.occurrenceId)).size, 1)
 })
 
+
+test('records one lifecycle update when Signal K 2.38 resets acknowledgement and silence on state change', () => {
+  const changes = []
+  const store = new NotificationStore({ classify, onChange: event => changes.push(event) })
+  const path = 'notifications.propulsion.engine.oilPressure'
+  const emit = value => store.applyDelta({ updates: [{ values: [{ path, value }] }] })
+
+  emit({ id: 'pressure-1', state: 'warn', message: 'Low', method: ['visual', 'sound'], status: { acknowledged: true, silenced: true } })
+  emit({ id: 'pressure-1', state: 'alarm', message: 'Very low', method: ['visual', 'sound'], status: { acknowledged: false, silenced: false } })
+  emit({ id: 'pressure-1', state: 'alarm', message: 'Very low', method: ['visual', 'sound'], status: { acknowledged: false, silenced: false } })
+
+  assert.deepEqual(changes.map(event => event.type), ['raised', 'updated'])
+  assert.deepEqual(store.history().map(event => event.type), ['updated', 'raised'])
+  assert.equal(new Set(store.history().map(event => event.notification.occurrenceId)).size, 1)
+})
+
 test('notifies audio consumers even when history recording is disabled', () => {
   const changes = []
   const store = new NotificationStore({ classify, onChange: event => changes.push(event), shouldRecord: () => false })
@@ -370,6 +426,34 @@ test('does not restore an occurrence when producer id or content changed', () =>
 
   assert.notEqual(store.list()[0].occurrenceId, original.occurrenceId)
   assert.equal(store.history()[0].type, 'raised')
+})
+
+
+test('includes location in exact restart identity', () => {
+  const original = new NotificationStore({ classify })
+  original.applyDelta({ updates: [{ values: [{
+    path: 'notifications.environment.smoke',
+    value: { id: 'smoke-1', state: 'alarm', message: 'Smoke', location: 'Engine Room' }
+  }] }] })
+  const saved = original.restartSnapshot()
+  assert.equal(saved[0].location, 'Engine Room')
+
+  const matching = new NotificationStore({ classify })
+  matching.restoreExactOccurrences(saved)
+  matching.applyDelta({ updates: [{ values: [{
+    path: 'notifications.environment.smoke',
+    value: { id: 'smoke-1', state: 'alarm', message: 'Smoke', location: 'Engine Room' }
+  }] }] })
+  assert.equal(matching.list()[0].occurrenceId, saved[0].occurrenceId)
+
+  const changed = new NotificationStore({ classify })
+  changed.restoreExactOccurrences(saved)
+  changed.applyDelta({ updates: [{ values: [{
+    path: 'notifications.environment.smoke',
+    value: { id: 'smoke-1', state: 'alarm', message: 'Smoke', location: 'Galley' }
+  }] }] })
+  assert.notEqual(changed.list()[0].occurrenceId, saved[0].occurrenceId)
+  assert.deepEqual(changed.restartCorrelationDiagnostics().attempts[0].mismatchedFields, ['location'])
 })
 
 test('diagnoses exact restart matches, field mismatches, and later removal', () => {

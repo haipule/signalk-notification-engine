@@ -24,6 +24,7 @@ const { ExternalTaskRunner } = require('./lib/external-task-runner')
 const { AudioSelfTest, AUDIO_SELF_TEST_ORIGIN_PATH } = require('./lib/audio-self-test')
 const AudioSelfTestRepository = require('./lib/audio-self-test-repository')
 const requestActor = require('./lib/request-actor')
+const canPutNotifications = require('./lib/notification-write-access')
 const Diagnostics = require('./lib/diagnostics')
 const { inspectInputSources, normalizeInputSources } = require('./lib/input-source-diagnostics')
 const { RuntimeTestNotifications } = require('./lib/runtime-test-notifications')
@@ -496,7 +497,7 @@ module.exports = function createPlugin(app) {
       // final exact restart snapshot is not overwritten with an empty state.
       restartStateRepository = null
       runtime.stop()
-      externalTaskRunner.shutdown()
+      await externalTaskRunner.shutdown()
       audioController.shutdown()
       audioSelfTest.stop()
       stopSubscriptions()
@@ -582,6 +583,7 @@ module.exports = function createPlugin(app) {
           localization: { locales, fallbackLocale: 'en', errors: translationCatalog.errors }
         })
       },
+      notificationWriteAuthorized: request => canPutNotifications(app, request),
       configurationError: () => runtime.configurationError,
       processingUnavailable: () => runtime.configurationError
         ? `Notification processing is disabled: ${runtime.configurationError.message}`
@@ -643,19 +645,21 @@ module.exports = function createPlugin(app) {
       audioSelfTestRepository.load(),
       restartStateRepository.load()
     ])
+    if (!runtime.isCurrent(currentLifecycle) || historyState.cancelled) return
     audioCircuitBreaker.restore(circuitSnapshot)
     audioSystemNotification.restore(audioSystemSnapshot)
     store.restoreExactOccurrences(restartState.notifications)
     audioController.restoreCompletedPlayback(restartState.completedPlayback)
     externalTaskRunner.restore(restartState.externalTaskAttempts)
-    if (!runtime.isCurrent(currentLifecycle)) return
     await runtimeTests.clearStale()
+    if (!runtime.isCurrent(currentLifecycle)) return
     const restoredAudioTest = persistedAudioTest || historyState.lastAudioTest
     audioSelfTest.restore(restoredAudioTest)
     // Migrate one retained legacy audit result once. Future terminal results
     // no longer depend on the bounded History repository for scheduling.
     if (!persistedAudioTest && restoredAudioTest) audioSelfTestRepository.save(restoredAudioTest)
     await snapshotService.sync()
+    if (!runtime.isCurrent(currentLifecycle)) return
     applyCurrentLifecycleBoundaries()
     audioCircuitBreaker.reconcileActive(store.list())
     if (runtime.configurationError) return

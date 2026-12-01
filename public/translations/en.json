@@ -30,6 +30,7 @@
     "table.notification": "Notification",
     "table.category": "Category",
     "table.source": "Source",
+    "table.location": "Location",
     "table.state": "State",
     "table.sort": "Sort {label} {direction}",
     "sort.ascending": "ascending",

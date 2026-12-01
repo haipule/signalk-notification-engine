@@ -30,6 +30,7 @@
     "table.notification": "Benachrichtigung",
     "table.category": "Kategorie",
     "table.source": "Quelle",
+    "table.location": "Ort an Bord",
     "table.state": "Zustand",
     "table.sort": "{label} {direction} sortieren",
     "sort.ascending": "aufsteigend",

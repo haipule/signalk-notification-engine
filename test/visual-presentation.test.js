@@ -33,6 +33,15 @@ test('renders an unacknowledged emergency overlay and calms it after acknowledge
   assert.equal(attentionPresentation(visual({ status: { acknowledged: true } }), { display: 'overlay' }), null)
 })
 
+
+test('Signal K 2.38 state change restores attention after acknowledgement reset', () => {
+  const acknowledged = visual({ state: 'warn', status: { acknowledged: true } })
+  const nextPhase = visual({ state: 'alarm', status: { acknowledged: false, silenced: false } })
+
+  assert.equal(attentionPresentation(acknowledged, { display: 'overlay' }), null)
+  assert.equal(attentionPresentation(nextPhase, { display: 'overlay' }), 'overlay')
+})
+
 test('explicit local attention presentation is independent of producer methods', () => {
   assert.equal(attentionPresentation(visual({ method: ['visual', 'sound'] }), { display: 'overlay' }), 'overlay')
   assert.equal(attentionPresentation(visual({ method: ['sound'] }), { display: 'overlay' }), 'overlay')

@@ -22,6 +22,22 @@ test('persists history atomically and reloads it after restart', async () => {
   assert.equal(events[0].action, 'acknowledge')
 })
 
+
+test('persists Signal K 2.38 notification location in History', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'notification-history-location-'))
+  const repository = new HistoryRepository(directory)
+  repository.append({
+    type: 'raised',
+    at: '2026-11-29T00:00:00Z',
+    notification: { id: 'engine-1', location: 'Engine Room' }
+  })
+  await repository.flush()
+
+  const restored = new HistoryRepository(directory)
+  const events = await restored.load()
+  assert.equal(events[0].notification.location, 'Engine Room')
+})
+
 test('prunes events before a retention timestamp', async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'notification-history-retention-'))
   const repository = new HistoryRepository(directory)

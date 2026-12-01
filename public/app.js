@@ -189,6 +189,7 @@ function renderNotifications(notifications) {
     ${sortableHeader('notification', t('table.notification'))}
     ${sortableHeader('category', t('table.category'))}
     ${sortableHeader('source', t('table.source'))}
+    <th>${escapeHtml(t('table.location'))}</th>
     <th>${escapeHtml(t('table.state'))}</th>
   </tr></thead><tbody></tbody>`
   for (const header of table.querySelectorAll('[data-sort-column]')) {
@@ -226,6 +227,7 @@ function renderNotifications(notifications) {
     setText(card, '.category', formatCategory(notification.category))
     setText(card, '.message', notification.message || t('notification.noMessage'))
     setText(card, '.source', notification.source?.label || t('notification.unknownSource'))
+    setText(card, '.location', notification.location || t('detail.notAvailable'))
     setText(card, '.status-badges', formatStatus(notification.status))
     rows.append(card)
   }
@@ -526,6 +528,7 @@ function renderDetails(notification) {
   setText(document, '#detail-message', notification.message || t('notification.noMessage'))
   setText(document, '#detail-category', notification.category)
   setText(document, '#detail-source', notification.source?.label || t('notification.unknownSource'))
+  setText(document, '#detail-location', notification.location || t('detail.notAvailable'))
   setText(document, '#detail-path', notification.path)
   setText(document, '#detail-id', notification.id)
   setText(document, '#detail-occurrence-id', notification.occurrenceId || t('detail.notAvailable'))

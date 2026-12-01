@@ -18,6 +18,7 @@ function api(overrides = {}) {
   return {
     notifications: async () => ({ notifications: [] }), rules: () => null, history: () => [],
     translations: () => ({}), translation: () => ({}), diagnostics: () => ({}),
+    notificationWriteAuthorized: () => true,
     processingUnavailable: () => null, configurationError: () => null, audioUnavailable: () => null,
     runtimeTests: { list: () => [], raise: () => ({}), update: () => ({}), clear: async () => true },
     audioTest: { enabled: () => true, start: () => ({}), notHeard: () => ({}), heard: () => ({}) }, clearHistory: async () => true,
@@ -81,6 +82,39 @@ test('rejects starting a disabled alarm sound test server-side', () => {
   assert.equal(status, 409)
   assert.equal(body.state, 'REJECTED')
   assert.match(body.message, /disabled/)
+})
+
+
+test('Signal K 2.38 notification PUT denial blocks plugin mutations before domain actions', async () => {
+  let mutationCalls = 0
+  const router = fakeRouter()
+  registerHttpRoutes(router, api({
+    notificationWriteAuthorized: () => false,
+    runtimeTests: {
+      list: () => [],
+      raise: () => { mutationCalls += 1 },
+      update: () => { mutationCalls += 1 },
+      clear: async () => { mutationCalls += 1; return true }
+    },
+    actionAll: async () => { mutationCalls += 1 },
+    action: async () => { mutationCalls += 1 }
+  }))
+  const targets = [
+    ['post', '/runtime-tests/:slot', { params: { slot: 'one' }, body: {} }],
+    ['patch', '/runtime-tests/:slot', { params: { slot: 'one' }, body: {} }],
+    ['delete', '/runtime-tests/:slot', { params: { slot: 'one' } }],
+    ['post', '/notifications/action-all/:action', { params: { action: 'silence' }, body: { ids: ['one'] } }],
+    ['post', '/notifications/:id/:action', { params: { id: 'one', action: 'acknowledge' } }]
+  ]
+  for (const [method, path, request] of targets) {
+    const route = router.routes.find(candidate => candidate.method === method && candidate.path === path)
+    let status
+    let body
+    await route.handler(request, { status(value) { status = value; return this }, json(value) { body = value } })
+    assert.equal(status, 403, `${method} ${path}`)
+    assert.equal(body.state, 'REJECTED')
+  }
+  assert.equal(mutationCalls, 0)
 })
 
 test('passes only the submitted visible IDs to a bulk action', async () => {
