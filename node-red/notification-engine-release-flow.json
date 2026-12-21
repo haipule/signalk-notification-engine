@@ -832,6 +832,60 @@
     "g": "ne-group-sound"
   },
   {
+    "id": "ne-sound-silence-time",
+    "type": "change",
+    "z": "notification-engine-release-flow",
+    "name": "Silence Time: 22:00 - 07:00",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload.silenceTime",
+        "pt": "msg",
+        "to": "{\"start\":\"22:00\",\"end\":\"07:00\"}",
+        "tot": "json"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 1100,
+    "y": 590,
+    "wires": [
+      []
+    ],
+    "info": "Purpose: suppress local sound from 22:00 inclusive until 07:00 exclusive in ship time when Quiet hours is ON. Wire before Activate. Emergency bypasses this schedule. Table and history remain unchanged.",
+    "g": "ne-group-sound"
+  },
+  {
+    "id": "ne-sound-exempt",
+    "type": "change",
+    "z": "notification-engine-release-flow",
+    "name": "Silence Time: exempt",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload.silenceTime",
+        "pt": "msg",
+        "to": "false",
+        "tot": "bool"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 1100,
+    "y": 640,
+    "wires": [
+      []
+    ],
+    "info": "Purpose: override an inherited quiet hours schedule on a more specific branch. Boolean false leaves the other sound settings unchanged. Use instead of the scheduled node.",
+    "g": "ne-group-sound"
+  },
+  {
     "id": "ne-note-control",
     "type": "comment",
     "z": "notification-engine-release-flow",
@@ -841,6 +895,33 @@
     "y": 40,
     "wires": [],
     "g": "ne-group-instructions"
+  },
+  {
+    "id": "ne-delay",
+    "type": "change",
+    "z": "notification-engine-release-flow",
+    "name": "⏱ Delay / Verzögerung",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload.delaySeconds",
+        "pt": "msg",
+        "to": "10",
+        "tot": "num"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 1450,
+    "y": 340,
+    "wires": [
+      []
+    ],
+    "info": "Wait for continuous matching before downstream display or sound actions. Set whole seconds, e.g. 10. Reset on state change or clear. Never delays Signal K itself.",
+    "g": "ne-group-control"
   },
   {
     "id": "ne-ignore",
@@ -1044,12 +1125,14 @@
       "ne-sound-once",
       "ne-sound-loop",
       "ne-sound-repeat",
-      "ne-sound-pause"
+      "ne-sound-pause",
+      "ne-sound-silence-time",
+      "ne-sound-exempt"
     ],
     "x": 1020,
     "y": 205,
     "w": 290,
-    "h": 370
+    "h": 470
   },
   {
     "id": "ne-group-control",
@@ -1066,11 +1149,12 @@
     },
     "nodes": [
       "ne-ignore",
-      "ne-execute"
+      "ne-execute",
+      "ne-delay"
     ],
     "x": 1320,
     "y": 205,
     "w": 300,
-    "h": 130
+    "h": 180
   }
 ]

@@ -19,7 +19,8 @@ test('persists the last terminal alarm sound test independently of History', asy
   await repository.flush()
 
   assert.deepEqual(await new AudioSelfTestRepository(directory).load(), latest)
-  assert.equal((await fs.stat(path.join(directory, 'audio-self-test.json'))).mode & 0o777, 0o600)
+  // Windows exposes synthetic POSIX mode bits. Check the real mode on Linux.
+  if (process.platform !== 'win32') assert.equal((await fs.stat(path.join(directory, 'audio-self-test.json'))).mode & 0o777, 0o600)
 })
 
 test('does not persist an in-progress alarm sound test across restart', async t => {

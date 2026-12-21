@@ -30,6 +30,54 @@ const webAppVersion = document.querySelector('meta[name="notification-engine-ver
 let isConnected = false
 let configurationReady = true
 let writeAuthorized = false
+let quietStatus = null
+let quietSaving = false
+let quietError = false
+const quietButton = document.querySelector('#quiet-hours')
+
+/** Render the shared server choice independently from Signal K's Silence all action. */
+function renderQuietHours() {
+  refreshOverview()
+  const enabled = quietStatus?.enabled === true
+  const blocked = !isConnected || !configurationReady || !quietStatus
+  quietButton.disabled = blocked || !writeAuthorized || quietSaving
+  quietButton.setAttribute('aria-pressed', String(enabled))
+  document.querySelector('#quiet-state').textContent = blocked ? '–' : t(enabled ? 'quiet.on' : 'quiet.off')
+  const note = document.querySelector('#quiet-note')
+  const messages = []
+  if (quietError) messages.push(t('quiet.failed'))
+  if (!blocked && enabled) {
+    if (!quietStatus.windows) messages.push(t('quiet.empty'))
+    else if (!quietStatus.shipTime) messages.push(t('quiet.noClock'))
+    else messages.push(t('quiet.summary', { time: quietStatus.shipTime, count: quietStatus.suppressedCount }))
+  }
+  if (!blocked && !writeAuthorized) messages.push(t('actions.writePermissionRequired'))
+  quietButton.title = blocked ? t('actions.unavailable') : !writeAuthorized ? t('actions.writePermissionRequired') : t(enabled ? 'quiet.disable' : 'quiet.enable')
+  note.textContent = messages.join(' ')
+  note.hidden = messages.length === 0
+}
+
+quietButton.addEventListener('click', async () => {
+  if (quietButton.disabled || !quietStatus || quietSaving) return
+  const enabled = !quietStatus.enabled
+  quietSaving = true
+  quietError = false
+  renderQuietHours()
+  try {
+    const response = await fetch(pluginApi + '/silence-time', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled })
+    })
+    if (!response.ok) throw new Error('Rejected')
+    quietStatus = await response.json()
+  } catch {
+    quietError = true
+  } finally {
+    quietSaving = false
+    renderQuietHours()
+    await refresh()
+  }
+})
 let currentConfigurationStatus = null
 let lastSuccessfulRefreshAt = null
 const pollingStartedAt = Date.now()
@@ -55,6 +103,10 @@ let historyDisplayLimit = 20
 let historyMode = 'selected'
 const deletedHistoryOccurrenceIds = new Set()
 let activeRules = []
+const overviewPanel = window.createRuleOverview(t, webAppVersion)
+function refreshOverview() {
+  overviewPanel.update(isConnected && configurationReady, visualRules, quietStatus)
+}
 let currentAudioTest = { state: 'idle', statement: 'No alarm sound test has been run yet.' }
 const sortStorageKey = 'notification-engine.table-sort'
 let tableSort = loadTableSort()
@@ -84,6 +136,7 @@ document.querySelector('#history-more').addEventListener('click', () => {
   else renderSelectedHistory()
 })
 document.addEventListener('keydown', event => {
+  if (overviewPanel.dialog.open) return
   if (event.key === 'Escape') {
     if (detailSheet.getAttribute('aria-hidden') === 'false') closeDetails()
     if (document.querySelector('#history-sheet').getAttribute('aria-hidden') === 'false') closeHistory()
@@ -252,6 +305,7 @@ function renderVisualAlerts(notifications) {
     }
     const presentation = attentionPresentation(notification, rule)
     if (!presentation) continue
+    if (presentation === 'overlay' && overviewPanel.dialog.open) overviewPanel.dialog.close()
     const alert = document.createElement('div')
     alert.className = `visual-alert visual-${presentation}${rule.flash ? ' visual-flash' : ''}`
     alert.style.setProperty('--visual-alert-color', rule.color || stateColors[notification.state] || '#d32f2f')
@@ -674,6 +728,9 @@ async function refresh() {
     shortcutHistory = typeof notifications.shortcutHistory === 'string' ? notifications.shortcutHistory : shortcutHistory
     knownNotifications = Array.isArray(notifications.notifications) ? notifications.notifications : []
     writeAuthorized = await writeAccessPromise
+    if (!quietSaving) quietStatus = notifications.silenceTime || null
+    overviewPanel.rows = notifications.ruleOverview
+    renderQuietHours()
     if (localizationReady) {
       renderAudioTest(currentAudioTest)
       renderNotifications(knownNotifications)
@@ -721,6 +778,35 @@ async function probeWriteAccess() {
 }
 
 /** Show operational timings without changing any Signal K notification. */
+function renderAudioRetries(container, failures) {
+  for (const { occurrenceId, failedAt, path, retryFile } of failures) {
+    if (!retryFile || !writeAuthorized) continue
+    const row = document.createElement('p')
+    row.textContent = path + ' · ' + failedAt + ' · ' + retryFile + ' '
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = t('diagnostics.retry')
+    button.onclick = async () => {
+      if (!window.confirm(t('diagnostics.retryConfirm') + '\n' + retryFile)) return
+      button.disabled = true
+      let ok = false
+      try {
+        const response = await fetch(pluginApi + '/audio-retry', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ occurrenceId, failedAt, retryFile })
+        })
+        ok = response.ok && (await response.json()).ok
+      } catch {
+        ok = false
+      }
+      window.alert(t(ok ? 'diagnostics.retrySuccess' : 'diagnostics.retryFailed'))
+      if (container.contains(button)) await showDiagnostics()
+    }
+    row.append(button)
+    container.prepend(row)
+  }
+}
+
 async function showDiagnostics() {
   const sheet = document.querySelector('#diagnostics-sheet')
   const content = document.querySelector('#diagnostics-content')
@@ -730,6 +816,7 @@ async function showDiagnostics() {
   try {
     const server = await fetchJsonWithTimeout(`${pluginApi}/diagnostics`)
     renderDiagnostics(content, buildDiagnosticsModel({ clientPoll: clientPollDiagnostics, server, webAppVersion, connected: isConnected }))
+    renderAudioRetries(content, server.audio?.systemNotification?.failures || [])
   } catch (error) {
     renderDiagnostics(content, buildDiagnosticsModel({ clientPoll: clientPollDiagnostics, webAppVersion, connected: isConnected, error }))
   }
@@ -835,6 +922,7 @@ function markDisconnected() {
 }
 
 function updateGlobalActions() {
+  renderQuietHours()
   for (const button of actionBar.querySelectorAll('[data-global-action]')) {
     const action = button.dataset.globalAction
     button.hidden = !hasGlobalActionTarget(activeNotifications, action)
@@ -933,6 +1021,7 @@ window.addEventListener('online', () => {
 })
 window.addEventListener('notification-language-changed', () => {
   localizationReady = true
+  renderQuietHours()
   renderNotifications(activeNotifications)
   renderAudioTest(currentAudioTest)
   updateHealthBanner(currentConfigurationStatus)

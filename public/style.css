@@ -79,3 +79,33 @@ table { width: 100%; border-collapse: collapse; } th, td { padding: .8rem; text-
 .history-event { position: relative; }
 .history-event::before { content: ''; position: absolute; left: -.95rem; top: .8rem; width: .5rem; height: .5rem; border-radius: 50%; background: #8fb2d6; border: 2px solid #0c1827; }
 .copyable { user-select: all; font-family: monospace; word-break: break-all; }
+
+.section-heading { flex-wrap: wrap; }
+#quiet-hours { display: inline-flex; align-items: center; gap: .45rem; min-height: 48px; padding: .5rem .65rem; background: #102338; border: 1px solid #53749b; color: #e0edff; font-size: .95rem; }
+#quiet-hours strong { border-radius: .35rem; padding: .18rem .42rem; background: #314760; font-size: .85rem; }
+#quiet-hours[aria-pressed="true"] { border-color: #efb55b; color: #ffda95; background: #342915; }
+#quiet-hours[aria-pressed="true"] strong { color: #201602; background: #ffd27b; }
+#quiet-hours:focus-visible { outline: 3px solid #99daff; outline-offset: 3px; }
+#quiet-note { margin: .45rem 0; color: #ffda95; font-size: .92rem; }
+
+#overview-open { min-height:48px; border:1px solid #53749b; background:#102338; color:#e0edff }
+#overview { width:min(70rem,94vw); max-height:90vh; box-sizing:border-box; background:#101d2d; color:#edf5ff; border:1px solid #53749b; border-radius:12px; padding:1rem }
+#overview[open] { display:flex; flex-direction:column }
+#overview::backdrop { background:#04101dcc }
+#overview-info { margin:.6rem 0 1rem; color:#bdd6f3 }
+#overview-scroll { overflow:auto }
+#overview-table { min-width:44rem; background:#fff; color:#152538 }
+#overview-table td { white-space:normal; overflow-wrap:anywhere; padding:.7rem; color:#152538 }
+#overview-table tr:nth-child(even) { background:#edf4fa }
+#overview-table td:first-child { font-weight:bold; text-transform:uppercase }
+.overview-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; padding-top:1rem }
+#overview-close { margin-left:auto }
+@media print {
+  @page { size:A4 landscape; margin:12mm }
+  html:has(#overview[open]) { background:white; color-scheme:light }
+  body:has(#overview[open]) > :not(#overview), #overview .overview-actions { display:none !important }
+  body:has(#overview[open]), #overview[open], #overview-scroll { display:block; position:static; width:100%; max-width:none; height:auto; max-height:none; overflow:visible; margin:0; padding:0; border:0; background:white; color:black }
+  #overview::backdrop { background:transparent }
+  #overview-info, #overview-table th, #overview-table td { color:black; background:white; font-size:10pt; padding:5pt; position:static }
+  #overview-table tr { break-inside:avoid }
+}

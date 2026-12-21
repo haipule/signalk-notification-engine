@@ -102,10 +102,23 @@ test('release flow contains every documented builder option without obsolete fla
     'payload.soundFile',
     'payload.sound.count',
     'payload.sound.pauseSeconds',
+    'payload.silenceTime',
     'payload.ignore',
     'payload.execute'
   ]
   for (const field of required) assert.match(text, new RegExp(field.replaceAll('.', '\\.')))
   assert.doesNotMatch(text, /execute_task/)
   assert.doesNotMatch(text, /payload\.category/)
+})
+
+test('quiet hours examples are disconnected and work independently before Activate', () => {
+  for (const [id, expected] of [['ne-sound-silence-time', { start: '22:00', end: '07:00' }], ['ne-sound-exempt', false]]) {
+    const flow = loadFlow()
+    const node = flow.find(item => item.id === id)
+    assert.equal(node.g, 'ne-group-sound')
+    assert.deepEqual(node.wires, [[]])
+    flow.find(item => item.id === 'ne-quick-table').wires = [[id]]
+    node.wires = [['ne-activate']]
+    assert.deepEqual(validateRules(extractActiveRules(flow))[0].actions.silenceTime, expected)
+  }
 })

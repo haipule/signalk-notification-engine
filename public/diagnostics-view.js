@@ -82,6 +82,10 @@
         },
         {
           key: 'audio', status: audioState, items: [
+            item('quietEnabled', server.silenceTime?.enabled), item('quietTime', server.silenceTime?.shipTime),
+            item('quietWindows', server.silenceTime?.windows), item('quietMuted', server.silenceTime?.suppressedCount),
+            ...(server.silenceTime?.suppressed || []).map(entry =>
+              item('quietSound', entry.path + ' · ' + entry.file + ' · ' + entry.window.start + '–' + entry.window.end)),
             item('audioReady', server.audio?.ready, audioState), item('audioProcesses', server.audio?.activeProcesses),
             item('audioBackend', server.audio?.watchdog?.backend?.command), item('audioDevice', server.audio?.watchdog?.device?.name),
             item('audioWatchdog', server.audio?.watchdog?.state, audioState), item('audioSystem', server.audio?.systemNotification?.state)

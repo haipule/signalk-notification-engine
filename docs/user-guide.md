@@ -16,7 +16,7 @@ embedded Node-RED runtime must be available. The plugin fails closed if the
 selected Rule Builder tab is missing, disabled, empty, or invalid.
 
 For manual Raspberry Pi deployment and rollback, use
-[Pi integration notes](pi-integration.md). Never deploy this project to a
+[Pi integration notes](installation.md). Never deploy this project to a
 separate `nodered.service` or to `/home/pi/.node-red`.
 
 ## Import and select the Rule Builder flow
@@ -250,4 +250,47 @@ Restore the backed-up installed package and restart Signal K. Restore a backed-
 up embedded flow through embedded Node-RED if a flow deploy caused the fault.
 Do not enable the legacy `Audio Alarms` tab while Notification Engine audio is
 active. Tested procedures are maintained in
-[Pi integration notes](pi-integration.md).
+[Pi integration notes](installation.md).
+
+## Quiet hours
+
+Use the bell and clock at the left above the table. **Quiet hours OFF**
+bypasses every schedule during night navigation. **ON** applies only the
+windows wired in the selected Rule Builder. The shared setting starts off,
+persists across restarts and applies to server playback for every client.
+Emergency bypasses this filter. Existing sound permissions, manual silence,
+visual alerts, History and external tasks keep their independent behaviour.
+
+1. In the selected tab, insert a Change node before `Activate` on the intended
+   branch. Set `msg.payload.silenceTime` to JSON
+   `{"start":"22:00","end":"07:00"}`. Use the JSON type rather than a string.
+2. Start is inclusive and end exclusive in ship time. Use distinct 24-hour
+   times. An invalid rule prevents processing. Confirm the deployed rules.
+3. A state rule applies to matching paths unless a more specific rule sets its
+   own window or boolean `false`. Consider exemptions for anchor, bilge and
+   fire alarms before enabling schedules. With no windows the switch mutes nothing.
+4. Diagnostics shows the ship time, rule count and suppressed sounds. When
+   the window ends, still-active sounds are evaluated again. Completed finite
+   sounds stay finished. Missing time leaves audio eligible.
+
+[Example Change nodes](../examples/silence-time.json) are disconnected.
+For a separate Node-RED control, use an authenticated HTTP Request node
+with POST `/plugins/signalk-notification-engine/silence-time` and JSON
+`{"enabled":true}` or `{"enabled":false}`. Use the Signal K server URL,
+the readwrite role and notification PUT permission. Keep credentials outside
+exported flows. Read `silenceTime` from the plugin's GET `/notifications`.
+Do not send a notification action to change this setting.
+
+## Sound from 0.1.94
+
+Notification audio requires a matching sound file wired through to `Activate`,
+including alarm and emergency. A general state rule can supply a file for
+multiple paths. A path-specific file overrides it. Use `Sound: inactive` to
+disable inherited audio. Table, color, repeat count and quiet hours alone
+produce no sound.
+
+## Rule Overview
+
+Open Rule Overview beside Quiet hours. Conditional rows preview settings when their conditions hold and indicate whether they currently match. The count excludes placeholders for missing states. Copy places text and HTML on the clipboard. Print opens the browser dialog for paper or PDF. An alarm overlay takes precedence.
+
+The Webapps tile opens the centre inside Signal K Admin (`/admin/#/e/signalk_notification_engine`). Use `/signalk-notification-engine/` directly on a tablet. Overlays are confined to the open centre. Server audio continues after navigation.

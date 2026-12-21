@@ -18,7 +18,7 @@ or Clear only when the current Signal K notification permits that action.
 - `aplay` and a working ALSA playback device when server-side audio is used
 - a Signal K user with write permission for notification actions and tests
 
-The currently tested development version is `0.1.92`.
+**Upgrade to 0.1.97** — Check your sound branches before upgrading from 0.1.92. Local playback requires a matching explicit or inherited sound file connected to Activate. Check alarm and emergency rules individually. Open Rule Overview in Signal K Admin or the standalone WebApp to review delays, sounds and quiet hours. You can copy or print the overview. See [Quiet hours](docs/user-guide.md#quiet-hours) for the shared switch and `msg.payload.silenceTime` rules.
 
 ## Five-minute quick start
 
@@ -81,7 +81,7 @@ does not activate any rule, sound, or external task.
 - [Notification API authority analysis](docs/notification-api-analysis.md)
 - [Testing strategy](docs/testing.md)
 - [End-to-end safety matrix](docs/e2e-safety-matrix.md)
-- [Raspberry Pi integration and rollback evidence](docs/pi-integration.md)
+- [Raspberry Pi installation and rollback](docs/installation.md)
 
 ## Development
 
@@ -100,5 +100,11 @@ npm test
 npm pack --dry-run
 ```
 
-Repository work must also follow [`AGENTS.md`](AGENTS.md), especially its
-Signal K authority, deployment, backup, Node-RED, and live-test requirements.
+## Delay in the Rule Builder (0.1.96)
+
+Insert **⏱ Delay / Verzögerung** before a table, banner, overlay, style or sound assignment. Set the numeric Change property `payload.delaySeconds` to whole seconds (default 10, zero disables waiting, cumulative maximum 2147483). End the branch at Activate. For example, connect Warn directly to Show in table and separately through Delay to Sound File. The table appears immediately and sound starts only after ten uninterrupted seconds. The Delay template is disconnected by default. Keep History, Ignore and Execute on independent branches.
+
+Each occurrence and matching rule tracks elapsed time separately. Repeated updates do not restart the wait. Clearing, loss of a condition or a state change cancels it. A new match starts from zero, including after a restart or changed configuration. Sequential waits add up. Complementary sound settings form one playback action and use the longest required wait. The rule view shows delays beside the affected outputs. Signal K state, permissions and audit history remain authoritative. Even Emergency can be delayed if explicitly wired. Keep critical alarms immediate unless the consequences are understood.
+
+
+Diagnostics → Retry plays the current matching sound once, even during quiet hours, after confirmation. POST /audio-retry requires notification write permission. Only a successful player exit for the same unchanged failure and file clears that failure. History and source notifications remain intact.

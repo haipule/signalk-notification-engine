@@ -26,6 +26,7 @@ const AudioSelfTestRepository = require('./lib/audio-self-test-repository')
 const requestActor = require('./lib/request-actor')
 const canPutNotifications = require('./lib/notification-write-access')
 const Diagnostics = require('./lib/diagnostics')
+const { QuietHours } = require('./lib/quiet-hours')
 const { inspectInputSources, normalizeInputSources } = require('./lib/input-source-diagnostics')
 const { RuntimeTestNotifications } = require('./lib/runtime-test-notifications')
 const ConfiguredTestNotification = require('./lib/configured-test-notification')
@@ -67,7 +68,6 @@ module.exports = function createPlugin(app) {
   let stateColors = { emergency: visualColorPool.red, alarm: visualColorPool.darkRed, warn: visualColorPool.yellow, alert: visualColorPool.orange, nominal: visualColorPool.green, normal: visualColorPool.grey }
   const configurationService = new ConfigurationService({ baseDirectory: __dirname, visualColorPool })
   let visualRules = {}
-  let soundsByState = {}
   let infoAutoCloseSeconds = 0
   let shortcutInfo = 'i'
   let shortcutHistory = 'h'
@@ -77,6 +77,32 @@ module.exports = function createPlugin(app) {
   let testTonePath = path.join(__dirname, 'sounds', 'test.wav')
   let audioTestIntervalDays = 7
   const diagnostics = new Diagnostics()
+  const quietHours = new QuietHours(readSignalKLeaf, message => app.error?.(message))
+  let quietTimer
+  let lastShipMinute
+
+  /** Share server state with all clients, without exposing filenames to the table. */
+  function quietStatus() {
+    return {
+      enabled: quietHours.enabled,
+      shipTime: quietHours.time(),
+      windows: activeRules.filter(rule => rule.actions?.silenceTime && rule.match.state !== 'emergency').length,
+      suppressedCount: audioController.suppressed.size
+    }
+  }
+
+  /** Re-evaluate only scheduled audio. No synthetic store events, tasks or Signal K actions. */
+  function updateQuietHours(force = false) {
+    if (!audioController.ready) return
+    const minute = quietHours.enabled ? quietHours.time() : null
+    if (!force && minute === lastShipMinute) return
+    lastShipMinute = minute
+    for (const notification of store.list()) {
+      if (policyResolver.resolve(notification).silenceTime || audioController.suppressed.has(notification.occurrenceId)) {
+        audioController.apply({ type: 'condition_updated', notification })
+      }
+    }
+  }
   let policyResolver = new PolicyResolver([], {}, readSignalKValue)
   let historyService = null
   let audioController = null
@@ -91,6 +117,7 @@ module.exports = function createPlugin(app) {
     },
     onChange: event => {
       audioController?.apply(event)
+      if (['cleared', 'local_lifecycle_ended'].includes(event.type)) policyResolver.gate.reset(event.notification.occurrenceId)
       externalTaskRunner?.apply(event)
       persistRestartState()
     }
@@ -135,6 +162,7 @@ module.exports = function createPlugin(app) {
     log: message => app.debug?.(message)
   })
   audioController = new AudioController({
+    quietHours,
     player: audioPlayer,
     circuitBreaker: audioCircuitBreaker,
     systemNotification: audioSystemNotification,
@@ -144,6 +172,10 @@ module.exports = function createPlugin(app) {
     logError: message => app.error?.(message),
     onPlaybackRegistryChange: () => persistRestartState()
   })
+  const audioRetry = require('./lib/audio-retry')(
+    audioSystemNotification, audioPlayer, notification => policyResolver.resolve(notification),
+    () => audioController.ready && !runtime.configurationError, __dirname
+  )
   const audioSelfTestRecord = {
     id: 'notification-engine-audio-self-test',
     occurrenceId: 'notification-engine-audio-self-test',
@@ -216,9 +248,19 @@ module.exports = function createPlugin(app) {
   function applyRuntimeConfiguration(flowOptions) {
     activeRules = flowOptions?.activeRules || []
     configurationService.loadColorPalette(flowOptions?.colorPaletteFile)
-    soundsByState = configurationService.normalizeSoundsByState(flowOptions?.soundsByState, flowOptions?.soundPaletteFile)
     audioController.configure(flowOptions?.audioPlayer, flowOptions?.audioDevice)
-    policyResolver = new PolicyResolver([...normalizeFlowRules(flowOptions?.activeRules), ...configurationService.normalizePolicies(flowOptions?.policies)], soundsByState, readSignalKValue)
+    // Only connected flow rules may supply a playback file.
+    const presentation = configurationService.normalizePolicies(flowOptions?.policies)
+      .map(({ sound, audio, ...visual }) => visual)
+    policyResolver.gate.reset()
+    policyResolver = new PolicyResolver([...normalizeFlowRules(flowOptions?.activeRules), ...presentation], {}, readSignalKValue, id => {
+      const notification = store.list().find(item => item.occurrenceId === id)
+      if (!notification || notification.localLifecycleEnded || notification.freshOccurrencePending || !audioController.ready) {
+        policyResolver.gate.reset(id)
+        return
+      }
+      audioController.apply({ type: 'condition_updated', notification })
+    })
     configuredClassifier = classify
     stateColors = configurationService.normalizeStateColors(flowOptions?.stateColors)
     visualRules = configurationService.normalizeVisualRules(flowOptions?.visualRules, stateColors)
@@ -235,6 +277,7 @@ module.exports = function createPlugin(app) {
     }])
     externalTaskRunner.configure(flowOptions?.externalTasks, activeRules, readSignalKValue)
     subscribeToConditions()
+    if (audioController.ready) refreshConditionEffects()
   }
 
   const plugin = {
@@ -443,6 +486,8 @@ module.exports = function createPlugin(app) {
     },
 
     async start(options) {
+      clearInterval(quietTimer)
+      quietHours.load(app.getDataDirPath?.())
       snapshotService.start()
       externalTaskRunner.disable()
       stopSubscriptions()
@@ -491,6 +536,7 @@ module.exports = function createPlugin(app) {
     },
 
     async stop() {
+      clearInterval(quietTimer)
       persistRestartState()
       await restartStateRepository?.flush()
       // Shutdown clears in-memory registries. Detach persistence first so the
@@ -499,6 +545,7 @@ module.exports = function createPlugin(app) {
       runtime.stop()
       await externalTaskRunner.shutdown()
       audioController.shutdown()
+      policyResolver.gate.reset()
       audioSelfTest.stop()
       stopSubscriptions()
       snapshotService.stop()
@@ -550,7 +597,7 @@ module.exports = function createPlugin(app) {
         // does not emit an embedded Node-RED runtime-deploy event.
         await runtime.refresh()
         if (!runtime.configurationError) await snapshotService.sync()
-        return { notifications: plugin.getNotifications(), rules: activeRules, ruleChecksum: runtime.checksum, configurationStatus: configurationStatus(), stateOrder: configuredStateOrder, stateColors, visualRules, infoAutoCloseSeconds, shortcutInfo, shortcutHistory, audioTest: { ...audioSelfTest.toJSON(), intervalDays: audioTestIntervalDays, enabled: audioTestIntervalDays > 0 }, updatedAt: new Date().toISOString() }
+        return { silenceTime: quietStatus(), notifications: plugin.getNotifications(), rules: activeRules, ruleOverview: policyResolver.overview(activeRules), ruleChecksum: runtime.checksum, configurationStatus: configurationStatus(), stateOrder: configuredStateOrder, stateColors, visualRules, infoAutoCloseSeconds, shortcutInfo, shortcutHistory, audioTest: { ...audioSelfTest.toJSON(), intervalDays: audioTestIntervalDays, enabled: audioTestIntervalDays > 0 }, updatedAt: new Date().toISOString() }
       },
       rules() {
         const file = path.join(app.getDataDirPath?.() || path.join(__dirname, 'data'), 'deployed-rules', 'deployed-rules.md')
@@ -561,10 +608,16 @@ module.exports = function createPlugin(app) {
       translation(locale) {
         return { ...translationCatalog.get(normalizeLocale(locale)), errors: translationCatalog.errors }
       },
+      setQuietHours(enabled) {
+        quietHours.set(enabled)
+        updateQuietHours(true)
+        return quietStatus()
+      },
       diagnostics() {
         const locales = translationCatalog.list()
         return diagnostics.toJSON({
           plugin: { version: packageMetadata.version },
+          silenceTime: { ...quietStatus(), suppressed: Array.from(audioController.suppressed.values()) },
           nodeRed: { revision: runtime.checksum, configurationStatus: configurationStatus(), runtimeDeployEventsAvailable: runtime.eventsAvailable() },
           restartCorrelation: store.restartCorrelationDiagnostics(),
           criticalInputs: inspectInputSources(criticalInputs, readSignalKLeaf),
@@ -572,7 +625,7 @@ module.exports = function createPlugin(app) {
             ...audioController.diagnostics(),
             restartState: restartStateRepository?.status() || { available: false, lastWriteAt: null, lastError: null },
             circuitBreaker: { ...audioCircuitBreaker.toJSON(), persistence: audioCircuitRepository?.status() || { available: false, lastWriteAt: null, lastError: null } },
-            systemNotification: { ...audioSystemNotification.toJSON(), persistence: audioSystemRepository?.status() || { available: false, lastWriteAt: null, lastError: null } },
+            systemNotification: { ...audioRetry.diagnostics(), persistence: audioSystemRepository?.status() || { available: false, lastWriteAt: null, lastError: null } },
             selfTest: {
               ...audioSelfTest.toJSON(),
               persistence: audioSelfTestRepository?.status() || { available: false, lastWriteAt: null, lastError: null }
@@ -591,6 +644,11 @@ module.exports = function createPlugin(app) {
       audioUnavailable: () => runtime.configurationError
         ? `Notification processing is disabled: ${runtime.configurationError.message}`
         : !audioController.ready ? 'Audio is not ready' : null,
+      async retryAudio(body) {
+        if (!await audioRetry.run(body)) return false
+        await audioSystemRepository?.flush()
+        return !audioSystemRepository?.status()?.lastError
+      },
       runtimeTests,
       audioTest: {
         enabled: () => audioTestIntervalDays > 0,
@@ -666,6 +724,9 @@ module.exports = function createPlugin(app) {
     snapshotService.subscribe()
     audioSystemNotification.synchronize()
     audioController.enable(store.list())
+    clearInterval(quietTimer)
+    quietTimer = setInterval(updateQuietHours, 1000)
+    quietTimer.unref?.()
     externalTaskRunner.enable()
     configuredTestNotification.start(testNotificationConfiguration, { currentLifecycle, pluginOptions })
     snapshotService.startPolling()
@@ -765,6 +826,7 @@ module.exports = function createPlugin(app) {
 
   /** Stop all rule-dependent processing while retaining the last observed view. */
   function suspendNotificationProcessing() {
+    policyResolver.gate.reset()
     externalTaskRunner.disable()
     audioController.suspend()
     stopSubscriptions()

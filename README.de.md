@@ -16,14 +16,14 @@ Signal-K-Benachrichtigung die jeweilige Aktion erlaubt.
 
 ## Voraussetzungen
 
-- Signal K Server mit aktiviertem eingebettetem Node-RED-Plugin
+- Empfohlen wird Signal K Server ab 2.38.0 mit aktiviertem eingebettetem Node-RED-Plugin.
 - Node-RED 4.x für den mitgelieferten Referenz-Flow
 - `aplay` und ein funktionierendes ALSA-Wiedergabegerät, wenn serverseitiges
   Audio verwendet wird
 - ein Signal-K-Benutzer mit Schreibberechtigung für Benachrichtigungsaktionen
   und Tests
 
-Die derzeit getestete Entwicklungsversion ist `0.1.90`.
+**Update auf 0.1.97** — Vor dem Wechsel von 0.1.92 die Tonzweige prüfen. Die lokale Wiedergabe erfordert eine passende, direkt oder durch Vererbung zugewiesene Tondatei mit Verbindung zu Activate. Alarm und Emergency einzeln prüfen. Die Regelübersicht in Signal K Admin oder in der WebApp zeigt Verzögerungen, Töne und Ruhezeiten und lässt sich kopieren und drucken. Unter [Ruhezeit](docs/user-guide.de.md#ruhezeit) sind der gemeinsame Schalter und die Regeln für `msg.payload.silenceTime` beschrieben.
 
 ## Schnellstart in fünf Minuten
 
@@ -78,7 +78,7 @@ noch ein Sound oder eine externe Aufgabe aktiviert.
 - [Analyse der Notification-API-Autorität](docs/notification-api-analysis.md)
 - [Teststrategie](docs/testing.md)
 - [End-to-End-Sicherheitsmatrix](docs/e2e-safety-matrix.md)
-- [Raspberry-Pi-Integration und Wiederherstellungsnachweise](docs/pi-integration.md)
+- [Raspberry-Pi-Installation und Wiederherstellung](docs/installation.md)
 
 ## Entwicklung
 
@@ -96,5 +96,11 @@ npm test
 npm pack --dry-run
 ```
 
-Für Arbeiten am Repository gilt außerdem [`AGENTS.md`](AGENTS.md), insbesondere
-für Signal-K-Autorität, Deployment, Sicherungen, Node-RED und Live-Tests.
+## Verzögerung im Rule Builder (0.1.96)
+
+**⏱ Delay / Verzögerung** vor die gewünschte Tabellen-, Banner-, Overlay-, Stil- oder Sound-Zuweisung setzen. Im Change-Node `payload.delaySeconds` als ganze Zahl einstellen (Standard 10 Sekunden, 0 sofort, zusammen maximal 2147483). Den Zweig mit Activate abschließen. Für sofortige Anzeige und verzögerten Ton Warn direkt mit der Tabelle verbinden und parallel über Verzögerung mit Sound File. Die Vorlage ist unverdrahtet. History, Ignore und Execute separat verdrahten.
+
+Die Bedingung muss pro Meldung und Regel durchgehend gelten. Wiederholungen starten die Zeit nicht neu. Entwarnung, Zustandswechsel und Wegfall der Bedingung brechen die Wartezeit ab. Nach Neustart oder geänderter Regelkonfiguration beginnt die Messung erneut. Hintereinander geschaltete Zeiten addieren sich. Für zusammengehörige Sound-Einstellungen gilt die längste Wartezeit. Die Regelansicht zeigt die Zeiten je Ausgabe. Auch Emergency lässt sich explizit verzögern. Kritische Warnungen möglichst sofort ausgeben.
+
+
+Bei Tonfehlern nach der Regelkorrektur Diagnose öffnen und **Erneut prüfen** bestätigen. Der aktuelle Ton wird einmal hörbar abgespielt, auch während der Ruhezeit.

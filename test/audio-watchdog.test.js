@@ -11,16 +11,18 @@ test('passively recognizes the configured hardware playback PCM', () => {
 })
 
 test('reports backend and device health without opening the device', () => {
+  const path = require('node:path')
+  const backend = path.join('/usr/bin', 'aplay')
   const reads = []
   const watchdog = new AudioWatchdog({
     readFile: file => { reads.push(file); return '02-00: USB Audio : USB Audio : playback 1\n' },
-    access: file => { if (file !== '/usr/bin/aplay') throw new Error('missing') },
-    pathValue: '/bin:/usr/bin',
+    access: file => { if (file !== backend) throw new Error('missing') },
+    pathValue: ['/bin', '/usr/bin'].join(path.delimiter),
     now: () => '2026-09-28T00:00:00.000Z'
   })
   const result = watchdog.check('aplay', 'plughw:2,0')
   assert.equal(result.state, 'ready')
-  assert.equal(result.backend.path, '/usr/bin/aplay')
+  assert.equal(result.backend.path, backend)
   assert.equal(result.device.available, true)
   assert.deepEqual(reads, ['/proc/asound/pcm'])
 })

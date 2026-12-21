@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.97 — Changes since 0.1.92
+
+**Upgrade check** — Verify explicit or inherited sound files for alarm and emergency before switching. Severity alone no longer selects a sound. Quiet hours exempt emergency audio. An explicitly wired delay still applies.
+
+- Review and print rules in Signal K Admin or the standalone WebApp. Configure shared quiet hours and independent display and audio delays.
+
+- Retry an unresolved audio failure from Diagnostics using the current rule, including after the source alert ends.
+
+## 0.1.96
+
+- Add optional continuous-match delays per visual or audio branch, with localized timing in the rule overview.
+
+## 0.1.95 - Local candidate
+
+- Open the notification centre inside Signal K Admin while preserving direct access.
+
+- Add read-only Rule Overview with bilingual clipboard and print actions.
+- Refresh the quiet hours indicator after each successful poll.
+
+## 0.1.94 - Local build
+
+- Require a matching wired sound file for local notification playback.
+- Include quiet hours and exemption nodes in the reference flow.
+
+## 0.1.93 - Local build
+
+- Add per-rule quiet hours with ship time, emergency bypass, persistent
+  shared controls in English and German and diagnostics for suppressed sounds.
+
 ## 0.1.92 - 2026-11-30
 
 - Preserve Signal K 2.38 notification `location` metadata through snapshots, deltas, restart correlation, active records, persisted History, and localized table/detail presentation. Treat a location-only change or explicit `location: null` removal as an authoritative update.

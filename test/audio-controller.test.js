@@ -114,7 +114,7 @@ test('keeps silence actionable while a repeat waits for its next attempt', () =>
 test('does not replay a restored completed finite signature', () => {
   const { controller, callbacks } = fixture()
   const notification = { path: 'notifications.engine', occurrenceId: 'one', state: 'warn' }
-  controller.restoreCompletedPlayback([{ key: 'one', signature: '/sounds/warn.wav|1|0', completed: true }])
+  controller.restoreCompletedPlayback([{ key: 'one', signature: require('node:path').resolve('/sounds', 'warn.wav') + '|1|0', completed: true }])
   controller.enable([notification])
   assert.equal(callbacks.length, 0)
 })
@@ -136,4 +136,36 @@ test('optimistic silence can be rolled back without changing notification state'
   controller.rollbackSilence(notification)
   assert.equal(controller.silenced.has('one'), false)
   assert.equal(notification.state, 'alarm')
+})
+
+test('scheduled silence interrupts loops, invalidates late callbacks and never blocks emergency', () => {
+  const { controller, callbacks, player } = fixture({ soundConfig: { file: 'a.wav', count: 0 }, silenceTime: { start: '22:00', end: '07:00' } })
+  const n = { occurrenceId: 'schedule', state: 'warn', path: 'notifications.test' }
+  const q = new (require('../lib/quiet-hours').QuietHours)(() => ({ value: 0 }), () => {}, () => Date.parse('2026-12-18T23:00:00Z'))
+  controller.quietHours = q
+  controller.enable([n])
+  q.enabled = true
+  controller.apply({ type: 'condition_updated', notification: n })
+  assert.equal(controller.suppressed.size, 1)
+  assert.equal(player.stopped.at(-1), n.occurrenceId)
+  controller.apply({ type: 'updated', notification: { ...n, state: 'emergency' } })
+  assert.equal(callbacks.length, 2)
+  assert.equal(controller.suppressed.size, 0)
+  callbacks[0].callback({ ok: false })
+  assert.equal(controller.timers.size, 0)
+  controller.shutdown()
+})
+
+test('quiet hours never rearm a finished finite sound or undo Signal K silence', () => {
+  const { controller, callbacks } = fixture({ soundConfig: { file: 'a.wav', count: 1 }, silenceTime: { start: '22:00', end: '07:00' } })
+  const n = { occurrenceId: 'once', state: 'alert', path: 'notifications.test' }
+  controller.enable([n])
+  callbacks[0].callback({ ok: true })
+  for (const muted of [true, false]) {
+    controller.quietHours = { muted: () => muted }
+    controller.apply({ type: 'condition_updated', notification: n })
+    controller.apply({ type: 'condition_updated', notification: { ...n, occurrenceId: 'silent', status: { silenced: true } } })
+  }
+  assert.equal(callbacks.length, 1)
+  controller.shutdown()
 })

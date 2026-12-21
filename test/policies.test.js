@@ -120,3 +120,22 @@ test('inherits general visual treatment and applies a specific visual override',
     { display: 'overlay', color: 'orange', hex: '#fbc02d', flash: true }
   )
 })
+
+test('wired audio requires a matching file and preserves anchor overrides', () => {
+  const { normalizeFlowRules } = require('../lib/flow-rules')
+  const path = 'notifications.navigation.anchor'
+  const resolver = new PolicyResolver(normalizeFlowRules([
+    { match: { state: 'alert' }, actions: { visibleInTable: true } },
+    { match: { state: 'warn' }, actions: { sound: { count: 3 } } },
+    { match: { state: 'warn', path }, actions: { soundFile: 'bell.wav', silenceTime: { start: '21:00', end: '09:00' } } },
+    { match: { state: 'alarm' }, actions: { soundFile: 'alarm.wav', sound: { count: 0 } } },
+    { match: { state: 'alarm', path }, actions: { soundFile: 'bells.wav', sound: { count: 0 } } }
+  ]))
+  for (const state of ['warn', 'alert', 'emergency']) {
+    assert.equal(resolver.resolve({ state, path: 'notifications.other' }).sound, null)
+  }
+  assert.equal(resolver.resolve({ state: 'warn', path }).sound, 'bell.wav')
+  assert.equal(resolver.resolve({ state: 'alarm', path }).sound, 'bells.wav')
+  assert.equal(resolver.resolve({ state: 'alarm', path }).soundConfig.count, 0)
+  assert.equal(resolver.resolve({ state: 'alarm', path: 'notifications.other' }).sound, 'alarm.wav')
+})

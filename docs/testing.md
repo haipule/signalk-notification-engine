@@ -334,3 +334,17 @@ GPS source.
 - Deploy an invalid embedded Node-RED configuration: audio, subscriptions,
   snapshot polling, and write actions stop; one visible latched error remains
   without poll-driven log spam. A later valid deploy resumes processing.
+
+## Quiet hours
+
+Run `node --test test/quiet-hours.test.js test/audio-controller.test.js test/http-routes.test.js`.
+Cover cross-midnight boundaries, ship offsets, invalid input, exemptions,
+persistent switches, access denial, emergency escalation, stale callbacks
+and finite playback. Verify on Linux for POSIX file permissions.
+
+## Branch delay
+
+Run node --test test/delay-gate.test.js for timer expiry, cancellation, conditions, parallel output timing and rule previews. Compare both embedded tabs before and after adding disconnected templates.
+
+
+Verify POST /audio-retry denies missing write permission. End a source alarm, correct its sound and reopen Diagnostics. Confirm one playback and verify that unrelated failures remain after restart.

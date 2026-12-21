@@ -1,0 +1,28 @@
+[
+  {
+    "id": "ne-delay",
+    "type": "change",
+    "z": "notification-engine-release-flow",
+    "name": "⏱ Delay / Verzögerung",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload.delaySeconds",
+        "pt": "msg",
+        "to": "10",
+        "tot": "num"
+      }
+    ],
+    "action": "",
+    "property": "",
+    "from": "",
+    "to": "",
+    "reg": false,
+    "x": 1450,
+    "y": 340,
+    "wires": [
+      []
+    ],
+    "info": "Wait for continuous matching before downstream display or sound actions. Set whole seconds, e.g. 10. Reset on state change or clear. Never delays Signal K itself."
+  }
+]

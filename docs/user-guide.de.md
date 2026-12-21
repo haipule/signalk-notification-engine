@@ -21,7 +21,7 @@ sein. Das Plugin beendet die Verarbeitung sicher, wenn der ausgewählte
 Rule-Builder-Tab fehlt, deaktiviert, leer oder ungültig ist.
 
 Für manuelles Raspberry-Pi-Deployment und Wiederherstellung gelten die
-[Pi-Integrationshinweise](pi-integration.md). Dieses Projekt niemals in einen
+[Pi-Integrationshinweise](installation.md). Dieses Projekt niemals in einen
 separaten `nodered.service` oder nach `/home/pi/.node-red` deployen.
 
 ## Rule-Builder-Flow importieren und auswählen
@@ -294,4 +294,49 @@ Wenn ein Flow-Deployment den Fehler verursacht hat, einen gesicherten
 eingebetteten Flow über das eingebettete Node-RED wiederherstellen. Den alten
 Tab `Audio Alarms` nicht aktivieren, solange Notification-Engine-Audio aktiv
 ist. Erprobte Abläufe stehen in den
-[Pi-Integrationshinweisen](pi-integration.md).
+[Pi-Integrationshinweisen](installation.md).
+
+## Ruhezeit
+
+Die Schaltfläche mit Glocke und Uhr sitzt links über der Tabelle.
+**Ruhezeit AUS** setzt alle Zeitfenster für die Nachtfahrt außer Kraft.
+**EIN** berücksichtigt die im Rule Builder verdrahteten Zeiten. Die erste
+Einstellung ist AUS. Der Server speichert die letzte Wahl über Neustarts
+hinweg für alle Geräte. Emergency ist immer von der Ruhezeit ausgenommen.
+Manuelles Stummschalten, sichtbare Meldungen, Verlauf und externe Aufgaben
+bleiben unabhängig davon.
+
+1. Im ausgewählten Tab einen Change-Node vor `Activate` in den gewünschten
+   Zweig einsetzen. `msg.payload.silenceTime` als JSON auf
+   `{"start":"22:00","end":"07:00"}` setzen. Den Datentyp JSON wählen.
+2. Das Beispiel gilt ab 22 Uhr bis unmittelbar vor 7 Uhr Bordzeit. Beginn und
+   Ende müssen verschieden sein. Eine ungültige Regel blockiert die Verarbeitung.
+   Nach dem Deploy die aktiven Regeln prüfen.
+3. Eine allgemeine Zustandsregel gilt auch für passende Pfade. Ein spezieller
+   Pfad kann eine eigene Zeit oder den booleschen Wert `false` setzen.
+   Vor dem Einschalten Ausnahmen für Anker-, Bilgen- und Feueralarm prüfen.
+4. Ohne verdrahtete Zeitfenster oder bei unbekannter Bordzeit bleiben die
+   üblichen Tonregeln wirksam. Die Diagnose zeigt unterdrückte Töne an.
+   Nach Ende der Ruhezeit werden noch aktive Meldungen neu bewertet.
+   Abgeschlossene Einzelwiedergaben bleiben beendet.
+
+Die [beiden Beispiel-Nodes](../examples/silence-time.json) sind unverdrahtet.
+Zur globalen Steuerung aus Node-RED einen authentifizierten HTTP-Request-Node
+mit POST an `/plugins/signalk-notification-engine/silence-time` auf dem
+Signal-K-Server verwenden. JSON-Inhalt `{"enabled":true}` für EIN oder
+`{"enabled":false}` für AUS. Erforderlich sind Schreibzugriff und die
+PUT-Berechtigung für Benachrichtigungen. Keine Zugangsdaten im Flow exportieren.
+
+## Sound ab 0.1.94
+
+Nur eine passende, bis `Activate` verdrahtete Sounddatei erzeugt einen Meldeton.
+Das gilt auch für Alarm und Emergency. Eine allgemeine Statusregel kann den
+Ton für mehrere Pfade vorgeben. Eine spezifische Sounddatei ersetzt ihn.
+Mit `Sound: inactive` lässt sich ein geerbter Ton abschalten. Tabelle, Farbe,
+Wiederholungszahl oder Ruhezeit allein erzeugen keinen Ton.
+
+## Regelansicht
+
+Neben Ruhezeit öffnet Regelansicht die geladenen Regeln. Bedingte Zeilen zeigen die Einstellungen für den Fall, dass die Bedingung erfüllt ist. Die Markierung zeigt den aktuellen Zustand der Bedingung. Die Anzahl zählt geladene Regeln, auch wenn zusätzliche Zeilen fehlende Regeln kennzeichnen. Kopieren überträgt Text und Tabelle. Drucken öffnet den Browserdialog für Papier oder PDF. Ein Alarm-Overlay hat Vorrang.
+
+Unter Webapps öffnet Signal K die Zentrale im Adminbereich (`/admin/#/e/signalk_notification_engine`). Der Direktlink `/signalk-notification-engine/` bleibt für Tablets verfügbar. Overlays erscheinen nur innerhalb der geöffneten Zentrale. Beim Seitenwechsel läuft der Sound auf dem Pi weiter.

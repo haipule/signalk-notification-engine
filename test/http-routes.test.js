@@ -37,10 +37,12 @@ test('keeps readonly and readwrite routes on their Signal K access boundaries', 
     { level: 'readonly', method: 'get', path: '/translations/:locale' },
     { level: 'readonly', method: 'get', path: '/diagnostics' },
     { level: 'readwrite', method: 'get', path: '/write-access' },
+    { level: 'readwrite', method: 'post', path: '/silence-time' },
     { level: 'readwrite', method: 'get', path: '/runtime-tests' },
     { level: 'readwrite', method: 'post', path: '/runtime-tests/:slot' },
     { level: 'readwrite', method: 'patch', path: '/runtime-tests/:slot' },
     { level: 'readwrite', method: 'delete', path: '/runtime-tests/:slot' },
+    { level: 'readwrite', method: 'post', path: '/audio-retry' },
     { level: 'readwrite', method: 'post', path: '/audio-test/start' },
     { level: 'readwrite', method: 'post', path: '/audio-test/not-heard' },
     { level: 'readwrite', method: 'post', path: '/audio-test/heard' },
@@ -100,6 +102,7 @@ test('Signal K 2.38 notification PUT denial blocks plugin mutations before domai
     action: async () => { mutationCalls += 1 }
   }))
   const targets = [
+    ['post', '/silence-time', { body: { enabled: true } }],
     ['post', '/runtime-tests/:slot', { params: { slot: 'one' }, body: {} }],
     ['patch', '/runtime-tests/:slot', { params: { slot: 'one' }, body: {} }],
     ['delete', '/runtime-tests/:slot', { params: { slot: 'one' } }],
@@ -139,4 +142,31 @@ test('does not reinterpret a history repository failure as an action conflict', 
   registerHttpRoutes(router, api({ clearHistory: async () => { throw failure } }))
   const route = router.routes.find(candidate => candidate.method === 'delete' && candidate.path === '/history')
   await assert.rejects(route.handler({ query: {} }, {}), failure)
+})
+
+test('quiet hours accept explicit boolean writes only while processing is ready', () => {
+  const router = fakeRouter()
+  let unavailable = null
+  let enabled = false
+  registerHttpRoutes(router, api({ processingUnavailable: () => unavailable, setQuietHours(value) { enabled = value; return { enabled } } }))
+  const endpoint = router.routes.find(route => route.path === '/silence-time')
+  const response = { status(code) { this.code = code; return this }, json(value) { return value } }
+  endpoint.handler({ body: { enabled: 'true' } }, response)
+  assert.equal(response.code, 400)
+  unavailable = 'offline'
+  endpoint.handler({ body: { enabled: true } }, response)
+  assert.equal(response.code, 503)
+  assert.equal(enabled, false)
+  unavailable = null
+  assert.deepEqual(endpoint.handler({ body: { enabled: true } }, response), { enabled: true })
+})
+
+test('retry requires notification write permission', async () => {
+  const router = fakeRouter()
+  registerHttpRoutes(router, api({ notificationWriteAuthorized: () => false }))
+  let status
+  await router.routes.find(r => r.path === '/audio-retry').handler({}, {
+    status(code) { status = code; return this }, json() {}
+  })
+  assert.equal(status, 403)
 })

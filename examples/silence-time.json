@@ -1,0 +1,42 @@
+[
+  {
+    "id": "baf693602822614a",
+    "type": "change",
+    "z": "tab-adjective-mapping",
+    "name": "Silence Time: 22:00 - 07:00",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload.silenceTime",
+        "pt": "msg",
+        "to": "{\"start\":\"22:00\",\"end\":\"07:00\"}",
+        "tot": "json"
+      }
+    ],
+    "x": 950,
+    "y": 1200,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "a4ef407fa093117b",
+    "type": "change",
+    "z": "tab-adjective-mapping",
+    "name": "Silence Time: exempt",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload.silenceTime",
+        "pt": "msg",
+        "to": "false",
+        "tot": "bool"
+      }
+    ],
+    "x": 950,
+    "y": 1260,
+    "wires": [
+      []
+    ]
+  }
+]

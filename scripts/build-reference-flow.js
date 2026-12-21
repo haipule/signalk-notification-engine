@@ -85,7 +85,7 @@ const flow = [
     info: [
       '# Notification Engine release reference flow',
       '',
-      'This tab is a safe, copyable catalog for authoring Notification Engine rules in the Node-RED instance embedded in Signal K.',
+      'This tab is a safe, copyable catalog for authoring Notification Engine rules in the Node-RED instance embedded in Signal K. After import, keep the tab active, connect at least one intended complete branch to `Activate`, and deploy. Then select this tab by name under **Signal K Plugin Config → Notification Engine → Rule Builder Flow** and verify the read-only stable ID shown below the selector. No configuration inject node or hidden configuration file is required.',
       '',
       '**No rule in this imported tab is active by default.** A rule exists only when one uninterrupted wire starts at a notification-state node, passes through the desired match/action nodes, and ends at a debug node named exactly `Activate`.',
       '',
@@ -178,8 +178,14 @@ const flow = [
   change('ne-sound-pause', 'Sound pause: 3 seconds', [set('payload.sound.pauseSeconds', 3, 'num')], 1100, 540,
     'Purpose: wait between completed finite playbacks. Accepted integers: `0` through `5`; this example uses `3`. The pause has no effect before the first playback and is meaningful only with a finite count greater than one.', []),
 
+  change('ne-sound-silence-time', 'Silence Time: 22:00 - 07:00', [set('payload.silenceTime', JSON.stringify({ start: '22:00', end: '07:00' }), 'json')], 1100, 590,
+    'Purpose: suppress local sound from 22:00 inclusive until 07:00 exclusive in ship time when Quiet hours is ON. Wire before Activate. Emergency bypasses this schedule. Table and history remain unchanged.', []),
+  change('ne-sound-exempt', 'Silence Time: exempt', [set('payload.silenceTime', false, 'bool')], 1100, 640,
+    'Purpose: override an inherited quiet hours schedule on a more specific branch. Boolean false leaves the other sound settings unchanged. Use instead of the scheduled node.', []),
   note('ne-note-control', '6. CONTROL / EXECUTE', 1380, 40,
     'Ignore and Execute are intentionally disconnected. Execute is only a bounded delivery request; Plugin Config must separately authorize the exact path.'),
+  change('ne-delay', '⏱ Delay / Verzögerung', [set('payload.delaySeconds', 10, 'num')], 1450, 340,
+    'Wait for continuous matching before downstream display or sound actions. Set whole seconds, e.g. 10. Reset on state change or clear. Never delays Signal K itself.', []),
   change('ne-ignore', 'Ignore locally', [set('payload.ignore', true, 'bool')], 1400, 240,
     'Purpose: suppress Notification Engine visibility and audio for the matching rule. Accepted value: boolean; this node sets `true`. Safety: the foreign Signal K notification is preserved unchanged and remains owned by its producer.', []),
   change('ne-execute', 'Execute: exact file', [set('payload.execute', '/home/pi/scripts/notification-example.sh')], 1400, 290,
@@ -198,9 +204,9 @@ const groups = [
   group('ne-group-display', 'Display and History',
     ['ne-visible-true', 'ne-visible-false', 'ne-display-banner', 'ne-display-overlay', 'ne-color-red', 'ne-flash-true', 'ne-flash-false', 'ne-history-true', 'ne-history-false'], 710, 205, 300, 470, '#c8e6c9'),
   group('ne-group-sound', 'Sound - disconnected by default',
-    ['ne-sound-active', 'ne-sound-inactive', 'ne-sound-file', 'ne-sound-once', 'ne-sound-loop', 'ne-sound-repeat', 'ne-sound-pause'], 1020, 205, 290, 370, '#f8bbd0'),
+    ['ne-sound-active', 'ne-sound-inactive', 'ne-sound-file', 'ne-sound-once', 'ne-sound-loop', 'ne-sound-repeat', 'ne-sound-pause', 'ne-sound-silence-time', 'ne-sound-exempt'], 1020, 205, 290, 470, '#f8bbd0'),
   group('ne-group-control', 'Control and External Delivery',
-    ['ne-ignore', 'ne-execute'], 1320, 205, 300, 130, '#e0e0e0')
+    ['ne-ignore', 'ne-execute', 'ne-delay'], 1320, 205, 300, 180, '#e0e0e0')
 ]
 
 for (const definition of groups) {

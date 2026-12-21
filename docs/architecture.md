@@ -454,3 +454,29 @@ of the corresponding underlying data path where available. Once a producer is
 known, a later `self.notificationhandler` projection cannot replace it; this
 keeps classification and local history keys stable without changing Signal K's
 authoritative notification lifecycle.
+
+## Quiet hours
+
+Only the selected Rule Builder defines windows. The local switch is stored
+separately in `silence-time.json` in the persistent plugin data directory.
+It is an operator preference. A protected boolean POST and the shared
+notification view keep Node-RED and browser controls on the same state.
+Missing or invalid persisted settings leave schedules off.
+
+The audio controller checks the effective window when applying a notification.
+While enabled a one-second timer detects minute and timezone changes. It
+reevaluates scheduled audio without producing store events. Interrupted
+playback may resume, while completed signatures remain registered. Emergency
+bypasses this check. Audio diagnostics expose suppressed occurrences.
+
+Server UTC plus `environment.time.timezoneOffset` (signed HHMM) supplies
+ship time. The GPS date is never used. Ship's Time publishes on change.
+When both values have expired, use the system zone only if the previous
+Ship's Time region and offset both agree with it. Otherwise skip muting.
+
+## Branch delay
+
+The extractor attaches cumulative seconds to downstream presentation assignments before merging branches. PolicyResolver resolves ownership per field. DelayGate uses monotonic per-occurrence and per-rule deadlines. Expiry re-evaluates current audio policy without emitting store events or external tasks. WebApp reads project current visibility. Timers are volatile and never change producer state.
+
+
+Diagnostics → Retry plays the current matching sound once, even during quiet hours, after confirmation. POST /audio-retry requires notification write permission. Only a successful player exit for the same unchanged failure and file clears that failure. History and source notifications remain intact.
